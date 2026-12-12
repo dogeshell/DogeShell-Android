@@ -1,0 +1,557 @@
+package dev.dogeshell;
+
+import android.app.*;
+import android.content.*;
+import android.database.Cursor;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+final class FilePanel {
+  final Workbench a;
+  Path dir = Paths.get(Linux.HOME), exportFile, importDir;
+  final Set<Path> selected = new LinkedHashSet<>();
+  final List<Path> clipboard = new ArrayList<>(),
+      entries = new ArrayList<>(),
+      filtered = new ArrayList<>();
+  boolean cut;
+  String query = "";
+  int generation;
+  ListView list;
+  BaseAdapter adapter;
+  LinearLayout actions;
+
+  FilePanel(Workbench a) {
+    this.a = a;
+  }
+
+  void show() {
+    LinearLayout crumb = a.horizontal(a.body);
+    a.action(crumb, "⌂  Home", () -> enter(a.home));
+    Path current = a.home;
+    for (Path part : a.home.relativize(dir)) {
+      if (part.toString().isEmpty()) continue;
+      current = current.resolve(part);
+      final Path target = current;
+      a.action(crumb, "› " + part, () -> enter(target));
+    }
+    EditText search = new EditText(a);
+    search.setSingleLine(true);
+    search.setHint("Search this folder");
+    search.setText(query);
+    search.setTextSize(15);
+    a.pad(search, 14, 3);
+    a.body.addView(search, -1, a.dp(44));
+    search.addTextChangedListener(
+        new TextWatcher() {
+          public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
+
+          public void afterTextChanged(Editable s) {}
+
+          public void onTextChanged(CharSequence s, int st, int before, int count) {
+            query = s.toString();
+            filter();
+          }
+        });
+    actions = a.horizontal(a.body);
+    bar();
+    a.line(a.body);
+    list = new ListView(a);
+    list.setDividerHeight(1);
+    list.setFastScrollEnabled(true);
+    a.weight(a.body, list);
+    adapter =
+        new BaseAdapter() {
+          public int getCount() {
+            return filtered.size();
+          }
+
+          public Path getItem(int i) {
+            return filtered.get(i);
+          }
+
+          public long getItemId(int i) {
+            return i;
+          }
+
+          public View getView(int i, View old, ViewGroup parent) {
+            Path p = getItem(i);
+            boolean folder = Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS);
+            LinearLayout row = old instanceof LinearLayout ? (LinearLayout) old : a.box(false);
+            row.removeAllViews();
+            a.pad(row, 15, 5);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView icon =
+                a.label(selected.contains(p) ? "✓" : folder ? "📁" : "≡", 20, a.accent, true);
+            icon.setGravity(Gravity.CENTER);
+            icon.setBackground(a.shape(Workbench.SURFACE, 0, 7));
+            row.addView(icon, a.dp(36), a.dp(36));
+            TextView name = a.label(p.getFileName().toString(), 15, Workbench.TEXT, false);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            a.pad(name, 10, 0);
+            row.addView(name, new LinearLayout.LayoutParams(0, a.dp(46), 1));
+            row.addView(a.label(folder ? "›" : "", 18, Workbench.MUTED, true));
+            row.setBackgroundColor(selected.contains(p) ? Workbench.SURFACE : Workbench.BG);
+            return row;
+          }
+        };
+    list.setAdapter(adapter);
+    list.setOnItemClickListener(
+        (p, v, i, id) -> {
+          Path path = filtered.get(i);
+          if (!selected.isEmpty()) select(path);
+          else open(path);
+        });
+    list.setOnItemLongClickListener(
+        (p, v, i, id) -> {
+          select(filtered.get(i));
+          return true;
+        });
+    TextView empty = a.label("No matching files", 14, Workbench.MUTED, false);
+    empty.setGravity(Gravity.CENTER);
+    a.body.addView(empty, -1, a.dp(48));
+    list.setEmptyView(empty);
+    load();
+  }
+
+  void load() {
+    int ticket = ++generation;
+    final Path at = dir;
+    final boolean hidden = a.prefs.getBoolean("hidden", false);
+    a.work(
+        () -> {
+          Workspace.checked(a.home, at);
+          List<Path> result = new ArrayList<>();
+          try (DirectoryStream<Path> stream = Files.newDirectoryStream(at)) {
+            for (Path p : stream)
+              if (hidden || !p.getFileName().toString().startsWith(".")) result.add(p);
+          }
+          result.sort(
+              Comparator.comparing((Path p) -> !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
+                  .thenComparing(p -> p.getFileName().toString(), String.CASE_INSENSITIVE_ORDER));
+          return result;
+        },
+        paths -> {
+          if (ticket != generation || a.page != 1) return;
+          entries.clear();
+          entries.addAll(paths);
+          selected.retainAll(paths);
+          filter();
+          bar();
+        });
+  }
+
+  void filter() {
+    filtered.clear();
+    for (Path p : entries)
+      if (p.getFileName()
+          .toString()
+          .toLowerCase(Locale.ROOT)
+          .contains(query.toLowerCase(Locale.ROOT))) filtered.add(p);
+    if (adapter != null) adapter.notifyDataSetChanged();
+  }
+
+  void select(Path p) {
+    if (!selected.remove(p)) selected.add(p);
+    adapter.notifyDataSetChanged();
+    bar();
+  }
+
+  void bar() {
+    actions.removeAllViews();
+    if (!selected.isEmpty()) {
+      a.action(
+          actions,
+          "× " + selected.size(),
+          () -> {
+            selected.clear();
+            filter();
+            bar();
+          });
+      a.action(actions, "Copy", () -> buffer(false));
+      a.action(actions, "Cut", () -> buffer(true));
+      if (selected.size() == 1) a.action(actions, "Rename", this::rename);
+      a.action(actions, "Delete", this::delete);
+      a.action(
+          actions,
+          "Select all",
+          () -> {
+            selected.addAll(filtered);
+            filter();
+            bar();
+          });
+    } else {
+      a.action(actions, "＋ New", this::create);
+      a.action(actions, "Inspect folder", () -> new LabPanel(a).groups(dir, true));
+      a.action(actions, "AI here", () -> a.ai.choose(dir));
+      if (!clipboard.isEmpty()) a.action(actions, "Paste (" + clipboard.size() + ")", this::paste);
+      a.action(
+          actions,
+          "Import",
+          () -> {
+            importDir = dir;
+            Intent i =
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*");
+            a.startActivityForResult(i, 71);
+          });
+      a.action(actions, "Terminal here", () -> a.addShell(dir));
+      a.action(
+          actions,
+          a.prefs.getBoolean("hidden", false) ? "Hide dotfiles" : "Show dotfiles",
+          () -> {
+            a.prefs.edit().putBoolean("hidden", !a.prefs.getBoolean("hidden", false)).apply();
+            bar();
+            load();
+          });
+      a.action(actions, "Refresh", this::load);
+    }
+  }
+
+  boolean back() {
+    if (!selected.isEmpty()) {
+      selected.clear();
+      filter();
+      bar();
+      return true;
+    }
+    if (!dir.equals(a.home)) {
+      enter(dir.getParent());
+      return true;
+    }
+    return false;
+  }
+
+  void enter(Path path) {
+    try {
+      Workspace.checked(a.home, path);
+    } catch (Exception e) {
+      a.error(e.getMessage());
+      return;
+    }
+    dir = path;
+    query = "";
+    selected.clear();
+    entries.clear();
+    filtered.clear();
+    a.go(1);
+  }
+
+  void buffer(boolean move) {
+    clipboard.clear();
+    clipboard.addAll(selected);
+    cut = move;
+    selected.clear();
+    filter();
+    bar();
+    a.toast("Choose a destination folder and tap Paste");
+  }
+
+  void paste() {
+    final Path destination = dir;
+    final List<Path> items = new ArrayList<>(clipboard);
+    final boolean move = cut;
+    a.work(
+        () -> {
+          List<Path> done = new ArrayList<>();
+          String error = null;
+          for (Path p : items) {
+            try {
+              Path to = destination.resolve(p.getFileName());
+              Workspace.checked(a.home, p);
+              Workspace.checked(a.home, to);
+              Workspace.transfer(p, to, move);
+              done.add(p);
+            } catch (IOException ex) {
+              error = ex.getMessage();
+              break;
+            }
+          }
+          return new Transfer(done, error);
+        },
+        r -> {
+          if (move) clipboard.removeAll(r.done);
+          if (r.error != null) a.error(r.error);
+          else a.toast(r.done.size() + " item(s) pasted");
+          if (a.page == 1) {
+            bar();
+            load();
+          }
+        });
+  }
+
+  static final class Transfer {
+    final List<Path> done;
+    final String error;
+
+    Transfer(List<Path> d, String e) {
+      done = d;
+      error = e;
+    }
+  }
+
+  void delete() {
+    final List<Path> items = new ArrayList<>(selected);
+    a.confirm(
+        "Delete " + items.size() + " item(s)?",
+        "Selected files and folder contents will be permanently removed.",
+        () ->
+            a.work(
+                () -> {
+                  for (Path p : items) {
+                    Workspace.checked(a.home, p.getParent());
+                    Workspace.remove(p);
+                  }
+                  return true;
+                },
+                ok -> {
+                  selected.clear();
+                  if (a.page == 1) {
+                    bar();
+                    load();
+                  }
+                }));
+  }
+
+  void rename() {
+    Path p = selected.iterator().next();
+    a.input(
+        "Rename",
+        p.getFileName().toString(),
+        name ->
+            a.work(
+                () -> {
+                  Workspace.checked(a.home, p.getParent());
+                  Path target = Workspace.child(p.getParent(), name);
+                  Files.move(p, target);
+                  return true;
+                },
+                ok -> {
+                  selected.clear();
+                  if (a.page == 1) {
+                    bar();
+                    load();
+                  }
+                }));
+  }
+
+  void create() {
+    Path parent = dir;
+    new AlertDialog.Builder(a)
+        .setTitle("Create in " + display(dir))
+        .setItems(
+            new String[] {"Text file", "Folder"},
+            (d, i) ->
+                a.input(
+                    i == 0 ? "File name" : "Folder name",
+                    i == 0 ? "main.sh" : "project",
+                    name ->
+                        a.work(
+                            () -> {
+                              Workspace.checked(a.home, parent);
+                              Path path = Workspace.child(parent, name);
+                              return i == 0 ? Files.createFile(path) : Files.createDirectory(path);
+                            },
+                            p -> {
+                              if (a.page == 1) load();
+                              if (i == 0) edit(p);
+                            })))
+        .show();
+  }
+
+  String display(Path p) {
+    String rel = a.home.relativize(p).toString();
+    return rel.isEmpty() ? "~" : "~/" + rel;
+  }
+
+  void open(Path p) {
+    try {
+      Workspace.checked(a.home, p);
+    } catch (Exception e) {
+      a.error(e.getMessage());
+      return;
+    }
+    if (Files.isDirectory(p)) {
+      enter(p);
+      return;
+    }
+    List<String> options =
+        new ArrayList<>(
+            Arrays.asList(
+                "Edit text", "Export a copy", "Share file", "AI edit this file", "Inspect file"));
+    String runner = runner(p);
+    if (runner != null) options.add("Run with " + runner);
+    if (a.studio.editableProjectFile(p)) options.add("Replace file from device");
+    new AlertDialog.Builder(a)
+        .setTitle(p.getFileName().toString())
+        .setItems(
+            options.toArray(new String[0]),
+            (d, i) -> {
+              if (i == 0) edit(p);
+              else if (i == 1) {
+                exportCopy(p);
+              } else if (i == 2) share(p);
+              else if (i == 3) a.ai.choose(p);
+              else if (i == 4) new LabPanel(a).groups(p, true);
+              else if (options.get(i).equals("Replace file from device"))
+                a.studio.chooseReplacement(p);
+              else
+                a.confirm(
+                    "Run this script?",
+                    display(p) + " will run with " + runner + " and can modify your workspace.",
+                    () -> a.tools.execute(runner, p.getParent(), p.toString()));
+            })
+        .show();
+  }
+
+  void exportCopy(Path p) {
+    exportFile = p;
+    a.startActivityForResult(
+        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(ShareFile.mime(p))
+            .putExtra(Intent.EXTRA_TITLE, p.getFileName().toString()),
+        72);
+  }
+
+  String runner(Path p) {
+    String name = p.getFileName().toString();
+    if (name.endsWith(".sh")) return "bash";
+    if (name.endsWith(".py")) return "python";
+    if (name.endsWith(".js") || name.endsWith(".mjs")) return "node";
+    if (name.endsWith(".rb")) return "ruby";
+    if (name.endsWith(".php")) return "php";
+    return null;
+  }
+
+  void share(Path path) {
+    Uri uri = ShareFile.uri(a.home.relativize(path).toString());
+    Intent share =
+        new Intent(Intent.ACTION_SEND)
+            .setType(ShareFile.mime(path))
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    share.setClipData(ClipData.newRawUri("File", uri));
+    a.startActivity(Intent.createChooser(share, "Share file"));
+  }
+
+  void edit(Path p) {
+    a.work(
+        () -> {
+          Workspace.checked(a.home, p);
+          return Workspace.readText(p);
+        },
+        original -> {
+          EditText text = new EditText(a);
+          text.setTypeface(Typeface.MONOSPACE);
+          text.setTextSize(14);
+          text.setGravity(Gravity.TOP);
+          text.setSingleLine(false);
+          text.setInputType(
+              android.text.InputType.TYPE_CLASS_TEXT
+                  | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                  | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+          text.setTypeface(Typeface.MONOSPACE);
+          text.setText(original);
+          text.setHorizontallyScrolling(true);
+          AlertDialog dlg =
+              new AlertDialog.Builder(a)
+                  .setTitle(p.getFileName().toString())
+                  .setView(text)
+                  .setNegativeButton("Cancel", null)
+                  .setPositiveButton("Save", null)
+                  .create();
+          dlg.setCanceledOnTouchOutside(false);
+          dlg.setOnShowListener(
+              ignored -> {
+                dlg.getWindow().setLayout(-1, -1);
+                Runnable cancel =
+                    () -> {
+                      if (text.getText().toString().equals(original)) dlg.dismiss();
+                      else
+                        a.confirm(
+                            "Discard edits?",
+                            "Your changes to this file will be lost.",
+                            dlg::dismiss);
+                    };
+                dlg.getButton(-2).setOnClickListener(v -> cancel.run());
+                dlg.setOnKeyListener(
+                    (d, k, e) -> {
+                      if (k != KeyEvent.KEYCODE_BACK) return false;
+                      if (e.getAction() == KeyEvent.ACTION_UP) cancel.run();
+                      return true;
+                    });
+                dlg.getButton(-1)
+                    .setOnClickListener(
+                        v -> {
+                          String value = text.getText().toString();
+                          a.work(
+                              () -> {
+                                Workspace.checked(a.home, p);
+                                Workspace.save(p, value, original);
+                                return true;
+                              },
+                              ok -> {
+                                dlg.dismiss();
+                                a.toast("Saved");
+                                if (a.page == 1) load();
+                              });
+                        });
+              });
+          dlg.show();
+        });
+  }
+
+  void result(int request, Uri uri) {
+    if (request == 72 && exportFile != null) {
+      Path file = exportFile;
+      exportFile = null;
+      a.work(
+          () -> {
+            Workspace.checked(a.home, file);
+            try (OutputStream out = a.getContentResolver().openOutputStream(uri, "wt")) {
+              if (out == null) throw new IOException("Cannot open destination");
+              Files.copy(file, out);
+            }
+            return true;
+          },
+          ok -> a.toast("Exported"));
+      return;
+    }
+    if (request != 71 || importDir == null) return;
+    Path parent = importDir;
+    importDir = null;
+    a.work(
+        () -> {
+          Workspace.checked(a.home, parent);
+          String name = null;
+          try (Cursor c =
+              a.getContentResolver()
+                  .query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+          }
+          Path dest = Workspace.child(parent, name == null ? "imported-file" : name);
+          Path tmp = Files.createTempFile(parent, ".doge-import-", null);
+          try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("Cannot read selected file");
+            Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tmp, dest);
+          } finally {
+            Files.deleteIfExists(tmp);
+          }
+          return true;
+        },
+        ok -> {
+          a.toast("Imported");
+          if (a.page == 1) load();
+        });
+  }
+}

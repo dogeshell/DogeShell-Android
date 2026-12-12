@@ -1,0 +1,444 @@
+package dev.dogeshell;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.zip.*;
+
+final class ApkStudio {
+  final Workbench a;
+  final Path root;
+
+  ApkStudio(Workbench activity) {
+    a = activity;
+    root = a.home.resolve("APKStudio");
+  }
+
+  Path current() {
+    String id = a.prefs.getString("studioId", "");
+    if (!id.matches("[a-zA-Z0-9_-]{1,80}")) return null;
+    Path p = root.resolve(id);
+    return Files.isRegularFile(p.resolve("input.apk")) ? p : null;
+  }
+
+  void show() {
+    Path p = current();
+    List<String> items =
+        new ArrayList<>(
+            Arrays.asList("Import APK", "Open previous project", "Install or repair tools"));
+    if (p != null)
+      Collections.addAll(
+          items,
+          "Decode APK",
+          "Edit project files (XML, assets, smali)",
+          "Change app name",
+          "Replace launcher icon",
+          "Build edited project and sign",
+          "Sign original APK (ignores edits)",
+          "Install or export a signed APK");
+    new AlertDialog.Builder(a)
+        .setTitle(p == null ? "APK Studio" : "APK Studio · " + p.getFileName())
+        .setItems(
+            items.toArray(new String[0]),
+            (d, i) -> {
+              switch (i) {
+                case 0:
+                  pick("*/*", 85);
+                  break;
+                case 1:
+                  projects();
+                  break;
+                case 2:
+                  install();
+                  break;
+                case 3:
+                  if (tools("apktool"))
+                    new AlertDialog.Builder(a)
+                        .setTitle("Decode mode")
+                        .setItems(
+                            new String[] {
+                              "Full project (resources + smali)",
+                              "Resources only (preserve original DEX)"
+                            },
+                            (x, k) -> job(p, "decode", k == 0 ? "full" : "resources"))
+                        .show();
+                  break;
+                case 4:
+                  if (decoded(p)) a.files.enter(p.resolve("decoded"));
+                  break;
+                case 5:
+                  if (decoded(p))
+                    a.input(
+                        "New app name",
+                        "",
+                        s ->
+                            a.work(
+                                () -> {
+                                  ApkResources.edit(p.resolve("decoded"), s, null);
+                                  return true;
+                                },
+                                ok -> a.toast("App label changed. Rebuild to apply.")));
+                  break;
+                case 6:
+                  if (decoded(p)) {
+                    a.prefs.edit().putString("studioIconId", p.getFileName().toString()).apply();
+                    pick("image/*", 86);
+                  }
+                  break;
+                case 7:
+                  if (decoded(p) && tools("apktool", "aapt2", "apksigner", "zipalign", "keytool"))
+                    sign(p, "build");
+                  break;
+                case 8:
+                  if (tools("apksigner", "zipalign", "keytool")) sign(p, "sign");
+                  break;
+                default:
+                  outputs(p);
+              }
+            })
+        .show();
+  }
+
+  void pick(String type, int code) {
+    a.startActivityForResult(
+        new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type),
+        code);
+  }
+
+  boolean decoded(Path p) {
+    if (Files.isRegularFile(p.resolve("decoded/apktool.yml"))) return true;
+    a.toast("Decode the APK first");
+    return false;
+  }
+
+  boolean tools(String... names) {
+    for (String n : names)
+      if (!a.tools.installed(n)) {
+        install();
+        return false;
+      }
+    return true;
+  }
+
+  void install() {
+    a.confirm(
+        "Install or repair APK Studio tools?",
+        "Update the native C++ runtime, AAPT tools, Apktool, OpenJDK and apksigner using verified"
+            + " package indexes.",
+        () ->
+            a.tools.packages(
+                "APK tools",
+                "install",
+                "--no-remove",
+                "libc++",
+                "apktool",
+                "apksigner",
+                "aapt",
+                "aapt2",
+                "openjdk-21"));
+  }
+
+  void sign(Path p, String mode) {
+    new AlertDialog.Builder(a)
+        .setTitle("Test signing key")
+        .setItems(
+            new String[] {
+              "Project test key (reusable for updates)", "New random test key for this build"
+            },
+            (d, i) -> job(p, mode, i == 1 ? "fresh" : "reuse"))
+        .show();
+  }
+
+  void job(Path p, String action, String variant) {
+    try {
+      Workspace.checked(a.home, p);
+    } catch (IOException e) {
+      a.error(e.getMessage());
+      return;
+    }
+    a.run(
+        "APK " + action,
+        p,
+        Linux.BASH,
+        new File(a.getFilesDir(), "apk-studio.sh").toString(),
+        action,
+        p.toString(),
+        new File(a.getFilesDir(), "studio-keys/" + p.getFileName()).toString(),
+        variant);
+  }
+
+  void outputs(Path project) {
+    Path dir = project.resolve("outputs");
+    a.work(
+        () -> {
+          Workspace.checked(a.home, dir);
+          List<Path> apks = new ArrayList<>();
+          if (Files.isDirectory(dir))
+            try (java.nio.file.DirectoryStream<Path> stream =
+                Files.newDirectoryStream(dir, "*.apk")) {
+              for (Path f : stream)
+                if (Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) apks.add(f);
+            }
+          apks.sort((x, y) -> Long.compare(y.toFile().lastModified(), x.toFile().lastModified()));
+          return apks;
+        },
+        apks -> {
+          if (apks.isEmpty()) {
+            a.toast("Build the edited project first");
+            return;
+          }
+          String[] names = new String[apks.size()];
+          for (int i = 0; i < names.length; i++) names[i] = apks.get(i).getFileName().toString();
+          new AlertDialog.Builder(a)
+              .setTitle("Signed APKs · newest first")
+              .setItems(
+                  names,
+                  (d, i) -> {
+                    Path apk = apks.get(i);
+                    new AlertDialog.Builder(a)
+                        .setTitle(names[i])
+                        .setItems(
+                            new String[] {
+                              "Install on this device", "Export a copy", "Open outputs folder"
+                            },
+                            (dialog, k) -> {
+                              if (k == 0) installOutput(apk);
+                              else if (k == 1) a.files.exportCopy(apk);
+                              else a.files.enter(dir);
+                            })
+                        .show();
+                  })
+              .show();
+        });
+  }
+
+  void installOutput(Path apk) {
+    try {
+      Workspace.checked(a.home, apk);
+      if (!a.getPackageManager().canRequestPackageInstalls()) {
+        a.confirm(
+            "Allow installation from DogeShell?",
+            "Open Android settings to allow this source, then return and tap Install again.",
+            () -> {
+              try {
+                a.startActivity(
+                    new Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + a.getPackageName())));
+              } catch (ActivityNotFoundException e) {
+                a.error("Open Android Settings → Install unknown apps → DogeShell.");
+              }
+            });
+        return;
+      }
+      Uri uri = ShareFile.uri(a.home.relativize(apk).toString());
+      Intent intent =
+          new Intent(Intent.ACTION_VIEW)
+              .setDataAndType(uri, "application/vnd.android.package-archive")
+              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      intent.setClipData(ClipData.newRawUri("Signed APK", uri));
+      a.startActivity(intent);
+    } catch (Exception e) {
+      a.error(e.toString());
+    }
+  }
+
+  void projects() {
+    a.work(
+        () -> {
+          List<String> ids = new ArrayList<>();
+          if (Files.isDirectory(root))
+            try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+              for (Path p : stream)
+                if (Files.isRegularFile(p.resolve("input.apk")))
+                  ids.add(p.getFileName().toString());
+            }
+          Collections.sort(ids);
+          return ids;
+        },
+        ids -> {
+          if (ids.isEmpty()) {
+            a.toast("No APK Studio projects yet");
+            return;
+          }
+          new AlertDialog.Builder(a)
+              .setTitle("APK projects")
+              .setItems(ids.toArray(new String[0]), (d, i) -> select(ids.get(i)))
+              .show();
+        });
+  }
+
+  void select(String id) {
+    a.prefs.edit().putString("studioId", id).apply();
+    show();
+  }
+
+  boolean editableProjectFile(Path target) {
+    Path p = current();
+    return p != null && target.startsWith(p.resolve("decoded"));
+  }
+
+  void chooseReplacement(Path target) {
+    a.prefs.edit().putString("studioReplace", a.home.relativize(target).toString()).apply();
+    pick("*/*", 87);
+  }
+
+  void replaceFromPicker(Uri uri) {
+    String rel = a.prefs.getString("studioReplace", "");
+    a.prefs.edit().remove("studioReplace").apply();
+    try {
+      Path target = Workspace.below(a.home, rel);
+      Workspace.checked(a.home, target);
+      if (!editableProjectFile(target) || !Files.isRegularFile(target))
+        throw new IOException("Select a decoded file again.");
+      long size = Files.size(target);
+      java.nio.file.attribute.FileTime modified = Files.getLastModifiedTime(target);
+      a.confirm(
+          "Replace this decoded file?",
+          a.files.display(target),
+          () ->
+              a.work(
+                  () -> {
+                    Workspace.checked(a.home, target);
+                    Path tmp = Files.createTempFile(target.getParent(), ".doge-replace-", null);
+                    try {
+                      try (InputStream in = a.getContentResolver().openInputStream(uri);
+                          OutputStream out = Files.newOutputStream(tmp)) {
+                        if (in == null) throw new IOException("Cannot read the selected file.");
+                        byte[] block = new byte[65536];
+                        long total = 0;
+                        int n;
+                        while ((n = in.read(block)) != -1) {
+                          if ((total += n) > 512L * 1024 * 1024)
+                            throw new IOException("Replacement exceeds 512 MiB.");
+                          out.write(block, 0, n);
+                        }
+                      }
+                      Workspace.checked(a.home, target);
+                      if (Files.size(target) != size
+                          || !Files.getLastModifiedTime(target).equals(modified))
+                        throw new IOException("The project file changed. Choose it again.");
+                      Files.move(
+                          tmp,
+                          target,
+                          java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                          java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    } finally {
+                      Files.deleteIfExists(tmp);
+                    }
+                    return true;
+                  },
+                  ok -> {
+                    a.toast("Replaced. Build the edited project to apply.");
+                    if (a.page == 1) a.files.load();
+                  }));
+    } catch (Exception e) {
+      a.error(e.toString());
+    }
+  }
+
+  void result(int request, Uri uri) {
+    if (request == 87) {
+      replaceFromPicker(uri);
+      return;
+    }
+    if (request == 86) {
+      String id = a.prefs.getString("studioIconId", "");
+      if (!id.matches("[A-Za-z0-9_-]{1,80}")) return;
+      Path decoded = root.resolve(id).resolve("decoded");
+      a.work(
+          () -> {
+            Workspace.checked(a.home, decoded);
+            byte[] data;
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+              data = Streams.read(in, 12 * 1024 * 1024);
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (o.outWidth < 1 || o.outHeight < 1)
+              throw new IOException("Select a PNG, JPEG or WebP image");
+            o.inSampleSize = 1;
+            while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 1024) o.inSampleSize *= 2;
+            o.inJustDecodeBounds = false;
+            Bitmap src = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (src == null) throw new IOException("Image decoding failed");
+            Bitmap icon = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
+            float ratio = 512f / Math.max(src.getWidth(), src.getHeight());
+            float w = src.getWidth() * ratio, h = src.getHeight() * ratio;
+            new Canvas(icon)
+                .drawBitmap(
+                    src,
+                    null,
+                    new RectF((512 - w) / 2, (512 - h) / 2, (512 + w) / 2, (512 + h) / 2),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            icon.compress(Bitmap.CompressFormat.PNG, 100, bytes);
+            src.recycle();
+            icon.recycle();
+            ApkResources.edit(decoded, null, bytes.toByteArray());
+            return true;
+          },
+          ok -> a.toast("Launcher icon changed. Rebuild to apply."));
+      return;
+    }
+    a.input(
+        "Project name",
+        "test-app",
+        name -> {
+          if (!name.matches("[a-zA-Z0-9_-]{1,48}")) {
+            a.error("Use 1–48 letters, digits, dashes or underscores");
+            return;
+          }
+          a.work(
+              () -> {
+                Workspace.checked(a.home, root);
+                Files.createDirectories(root);
+                Path p = Files.createTempDirectory(root, name + "-");
+                try {
+                  Path file = p.resolve("input.apk");
+                  try (InputStream in = a.getContentResolver().openInputStream(uri);
+                      OutputStream out = Files.newOutputStream(file)) {
+                    if (in == null) throw new IOException("Cannot read APK");
+                    byte[] block = new byte[65536];
+                    int read;
+                    long total = 0;
+                    while ((read = in.read(block)) != -1) {
+                      if ((total += read) > 512L * 1024 * 1024)
+                        throw new IOException("APK exceeds 512 MiB");
+                      out.write(block, 0, read);
+                    }
+                  }
+                  try (ZipFile zip = new ZipFile(file.toFile())) {
+                    if (zip.getEntry("AndroidManifest.xml") == null)
+                      throw new IOException("Select one Android APK file");
+                    Enumeration<? extends ZipEntry> entries = zip.entries();
+                    long unpacked = 0;
+                    int count = 0;
+                    while (entries.hasMoreElements()) {
+                      ZipEntry e = entries.nextElement();
+                      String path = e.getName();
+                      Workspace.below(p, path);
+                      if (path.contains("\\")
+                          || Arrays.asList(path.split("/")).contains("..")
+                          || ++count > 100000
+                          || e.getSize() < 0
+                          || (unpacked += e.getSize()) > 1536L * 1024 * 1024)
+                        throw new IOException("Unsupported APK archive");
+                    }
+                  }
+                  return p.getFileName().toString();
+                } catch (Exception e) {
+                  Workspace.remove(p);
+                  throw e;
+                }
+              },
+              this::select);
+        });
+  }
+}
