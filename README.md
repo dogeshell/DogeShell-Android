@@ -1,46 +1,63 @@
-# DogeShell for Android
+# DogeShell
 
-Run Bash on your phone, preview a website in your browser, or edit and sign a test build of your own Android app. DogeShell combines a terminal, touch-friendly file manager and APK Studio in one workspace.
+**An Android Linux terminal with a visual file manager, an APK editor and an on-device development workspace.**
 
-[![Download signed Android APK](https://img.shields.io/badge/Download%20APK-Android%20ARM64-196942?style=for-the-badge)](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1.apk)  
-[Release notes and download](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1) · Android 8+ · ARM64 · app version 1.1.0
+Run Bash in one tab, edit the same project in **Files**, and watch its tests in a second terminal. DogeShell pairs the Termux terminal engine with touch controls for work that is awkward on a phone keyboard: navigating a project tree, comparing APK contents, replacing a resource or reviewing a proposed code change.
 
-[![Join DogeShell on Telegram](https://img.shields.io/badge/Join_DogeShell-Telegram-1677A7?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/dogeshell)
+[![Download signed APK](https://img.shields.io/badge/Download_signed_APK-ARM64-34465a?style=for-the-badge)](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1.apk)
+[![DogeShell on Telegram](https://img.shields.io/badge/Community-Telegram-285b77?style=for-the-badge)](https://t.me/dogeshell)
 
-## First five minutes
+**Compatibility** · Android 8.0 or later · ARM64 · Main personal profile
 
-1. Download the APK above. Open it on your phone and tap **Install**. If Android asks, allow installation from the browser or file manager you used.
-2. Open DogeShell in the **main personal profile**. Let the Linux workspace finish setup. If you already use Termux, use a spare phone for DogeShell. Both use the same Android package ID, and uninstalling an app removes its private data.
-3. Tap **Tools → Local website**. Keep the starter folder `site` and port `8080`. Start the server and tap **Open local website**.
-4. In **Files → site**, open `index.html`, choose **Edit text**, change the heading and save. Refresh the browser to see your change. Tap **Tools → Stop server** when finished.
+**Release** · v1 · App version 1.1.0 · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
 
-## Pick a workflow
+## Inside the workspace
 
-| What you want to do | Where to begin |
+| Area | What you can do |
 | --- | --- |
-| Run Bash, split the screen, or customize the key row | [Terminal, files and style](docs/WORKSPACE.md#terminal-and-files) |
-| Start a Python or Node.js project and run its tests | [Projects and packages](docs/WORKSPACE.md#projects-and-packages) |
-| Preview HTML on your phone or share it with a tester | [Local hosting, tunnels and VPN](docs/HOSTING.md) |
-| Ask an AI provider to edit selected project files | [AI-assisted coding](docs/WORKSPACE.md#ai-assisted-coding) |
-| Decode, edit, rebuild and install a standalone APK | [APK Studio walkthrough](docs/APK-STUDIO.md) |
-| Inspect archives, binaries, text or a project directory | [Developer Lab](docs/WORKSPACE.md#developer-lab) |
-| Compile DogeShell or run the test suite | [Build and test](docs/BUILD.md) |
-| Resolve a setup, package mirror or signing error | [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Terminal | Run shell scripts, rename sessions and split the view to keep a build log beside a shell. Focus mode hides the app bars when the keyboard takes up most of the screen. |
+| Files | Navigate by breadcrumb, select multiple files, copy or move them, edit text, and import or export through Android’s file picker. Files you edit here are available to your shell. |
+| Projects and packages | Create Python and Node.js starter projects, install their runtimes and launch project tests in a terminal tab. The package catalog also includes Git, OpenSSH and curl. |
+| Appearance and input | Choose a light Paper terminal or dark Graphite, Matrix, Neon and OLED themes. Set a font, customize the extra-key row and add your handle to a startup banner with `{name}`. |
 
-The terminal, editor, local site preview and Developer Lab work on-device after setup. Installing optional packages, using an AI provider and creating a public tunnel need internet access.
+With a hardware keyboard, **Ctrl+Shift+T** opens a session, **Ctrl+Shift+D** splits the terminal and **Ctrl+Shift+F** opens Files. [Terminal and project guide](docs/WORKSPACE.md)
 
-## Source and feedback
+## APK Studio
 
-Download the [complete source ZIP](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1-source.zip) for a copy with both large runtime assets included. For a Git checkout, follow the runtime restore step in [Build and test](docs/BUILD.md).
+Inspect and modify a standalone Android APK you own or have permission to test. Import the APK as a project, then choose a full decode for resources and smali or a resources-only decode to preserve the original compiled DEX.
 
-Android app code lives in [app](app/), build commands in [scripts](scripts/) and regression checks in [tests](tests/). DogeShell is independently maintained and includes upstream Termux components. See the [license](LICENSE) and [third-party credits](docs/CREDITS.md).
+Open the decoded manifest, edit XML, change a visible string or replace a launcher icon. **Build edited project and sign** rebuilds your changes, aligns the package and signs a test APK. **Sign original APK** signs the imported file. Export the result through Android’s file picker or install it on a test device. Reuse the same project test key for subsequent builds. Split APK sets and apps that rely on the original publisher’s signature need additional handling. [APK Studio walkthrough](docs/APK-STUDIO.md)
 
-If a workflow fails, include your Android version, device model, the exact menu action and the error text in a [GitHub issue](https://github.com/dogeshell/DogeShell-Android/issues).
+## Developer Lab
 
-## Community and ads
+The Lab includes **50 offline inspection and conversion actions**. Start from a selected file or directory and save the result as a report.
 
-Use **Join on Telegram** in the welcome invite or **Tools → Join DogeShell on Telegram**. **Later** dismisses the invite. Joining is optional. The Tools screen includes a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after exporting a signed APK. Ad availability depends on connectivity, consent and AdMob. [Privacy details](docs/AD-PRIVACY.md)
+- **APK and archive inspection** — list DEX entries, bundled native libraries and large assets.
+- **Binary inspection** — calculate SHA-256, examine ELF headers and inspect PNG chunks.
+- **Text and conversion** — find merge markers or duplicate lines, convert timestamps and work with Base64, hex and URL encoding.
+- **Project inventory** — locate build manifests, tests, repeated filenames and files taking up the most space.
 
-### Terminal appearance
+## AI-assisted coding
 
-Choose **Style → Theme → Paper** for a light terminal or **Graphite** for a dark one. Tap **Focus** in the terminal tab strip to hide the title bar and bottom navigation. Tap **Exit focus** in the same strip to bring them back. Swipe the strip sideways if you have many sessions open.
+Connect your own HTTPS Chat Completions endpoint, model and API key. Select a file or project folder, then choose **Build code**, **Write tests** or **Review code**. Review the files going to your provider before sending. DogeShell previews proposed replacements and new files before you choose **Write**. Folder requests include up to 32 supported text files and 96 KB of context. Provider charges may apply. [AI setup](docs/WORKSPACE.md#ai-assisted-coding)
+
+## Local hosting and networking
+
+Preview a static project on the phone through a loopback address. For a temporary public preview, start a Cloudflare Quick Tunnel and share its URL with a tester. Quick Tunnels require no Cloudflare account. The address may change after reconnecting.
+
+SSH helpers support local and remote port forwarding. The OpenVPN integration uses the separately installed **OpenVPN for Android** client. Providers such as Portmap.io also require an inbound mapping on the provider side. [Hosting, tunnels and VPN setup](docs/HOSTING.md)
+
+## Install and run your first command
+
+1. Back up any existing DogeShell or Termux workspace first. This build uses the Android package ID `com.termux`. Android cannot install it alongside another app with that ID, and removing an app deletes its private files. The current v1 release uses a new signing certificate.
+2. Download the signed ARM64 APK above. Open it from your browser or file manager and allow installation from that source if prompted.
+3. Launch DogeShell in the main personal profile and let it unpack the bundled Linux environment. In **Terminal**, run `pwd` to see your workspace path. Open **Files** to browse the same home directory.
+
+The bundled shell, file editor, static preview and Developer Lab work locally after setup. Package downloads, AI requests and public tunnels need a network connection. [Setup and package troubleshooting](docs/TROUBLESHOOTING.md)
+
+## Build, privacy and support
+
+- **Build from source.** The complete source archive includes the ARM64 runtime assets. For a Git checkout, the build guide explains how to restore and verify them, run regression tests and assemble the Android app. [Source ZIP](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1-source.zip) · [Build guide](docs/BUILD.md)
+- **Ads and privacy.** The Tools screen supports a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after a signed APK export. [Ad placements and privacy controls](docs/AD-PRIVACY.md)
+- **Report a problem.** Include your Android version, device model, the action you selected and the exact error message. Remove API keys and private project contents from logs. [GitHub issues](https://github.com/dogeshell/DogeShell-Android/issues)
+- **License and attribution.** DogeShell is independently maintained. Its original code is licensed under GPL-3.0-only. The repository includes the upstream Termux terminal engine and notices for bundled components. [License](LICENSE) · [Third-party credits](docs/CREDITS.md)
