@@ -5,7 +5,7 @@ async function refresh(){
   report=await r.json();const devices=Object.entries(report.devices);
   at('summary').textContent=(report.downloads??'Unavailable')+' current APK asset downloads · '+devices.length+' opted-in installations (30 days)';
   const tbody=document.querySelector('tbody');tbody.replaceChildren();at('target').replaceChildren(new Option('All opted-in installations','all'));
-  for(const [id,d] of devices){const row=tbody.insertRow();for(const value of [id,d.sdk,d.theme,Math.floor(d.seconds/60),new Date(d.last).toLocaleString()])row.insertCell().textContent=value;at('target').add(new Option(id,id));}
+  for(const [id,d] of devices){const row=tbody.insertRow();for(const value of [id,d.sdk,d.theme,Math.floor(d.seconds/60),d.launches??0,d.crashes>=0?d.crashes:"Unavailable",new Date(d.last).toLocaleString()])row.insertCell().textContent=value;at('target').add(new Option(id,id));}
 }
 function error(e){at('status').textContent=e.message;}
 at('refresh').onclick=()=>refresh().catch(error);

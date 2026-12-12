@@ -71,7 +71,9 @@ const server=http.createServer(async(req,res)=>{
     if(url.endsWith('/forget')){delete next.devices[id];next.notices=next.notices.filter(n=>n.target!==id);save(next);return send(200,{});}
     if(!['Graphite','Matrix','Neon','OLED','Paper'].includes(p.theme)||!Number.isSafeInteger(p.seconds)||p.seconds<0||p.seconds>1e10||!Number.isInteger(p.sdk)||p.sdk<26||p.sdk>200)return send(400,{});
     if(!next.devices[id] && Object.keys(next.devices).length>=5000)return send(503,{});
-    next.devices[id]={theme:p.theme,sdk:p.sdk,seconds:p.seconds,last:Date.now()};save(next);
+    const launches=p.launches??0, crashes=p.crashes??-1;
+    if(!Number.isSafeInteger(launches)||launches<0||!Number.isInteger(crashes)||crashes< -1||crashes>32)return send(400,{});
+    next.devices[id]={launches,crashes,theme:p.theme,sdk:p.sdk,seconds:p.seconds,last:Date.now()};save(next);
     return send(200,{notice:next.notices.filter(n=>n.target==='all'||n.target===id).at(-1)||null});
   }catch{return send(400,{error:'Request could not be processed'});}
 });
