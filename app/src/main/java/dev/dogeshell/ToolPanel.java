@@ -44,6 +44,7 @@ final class ToolPanel {
         "Developer lab",
         "50 offline tools · APKs, binaries, text, data and projects",
         () -> new LabPanel(a).groups(a.files.dir, false));
+    a.card(l, "APK Studio", "Import an APK, edit its resources and install your signed build", a.studio::show);
     section(l, "Hosting and connections");
     SiteServer site = a.service.site;
     if (site == null)
@@ -124,7 +125,7 @@ final class ToolPanel {
         "Generate code, write tests or review files in " + a.files.display(a.files.dir),
         () -> a.ai.choose(a.files.dir));
     a.card(l, "AI provider", "Manage your endpoint, model and encrypted API key", a.ai::configure);
-    a.card(l, "APK Studio", "Decode, edit, rebuild and test-sign Android apps", a.studio::show);
+
     a.card(
         l,
         "New project",
@@ -160,6 +161,9 @@ final class ToolPanel {
                     + "Shell  %s\\n"
                     + "Prefix %s\\n"
                     + "' \"$BASH_VERSION\" \"$PREFIX\""));
+    section(l, "Community");
+    a.card(l, "Join DogeShell on Telegram", "Release announcements and coding tutorials", a::openChannel);
+    a.ads.panel(l);
   }
 
   void section(LinearLayout list, String text) {

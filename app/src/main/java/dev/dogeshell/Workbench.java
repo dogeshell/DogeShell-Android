@@ -36,6 +36,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
   AiPanel ai;
   VpnPanel vpn;
   ApkStudio studio;
+  StudioAds ads;
+  private boolean onboardingStarted;
   boolean bound, ctrl, alt, split;
   String restoreSession, restoreSecond;
   Button ctrlButton, altButton;
@@ -67,6 +69,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     ai = new AiPanel(this);
     vpn = new VpnPanel(this);
     studio = new ApkStudio(this);
+    ads = new StudioAds(this);
     if (state != null) {
       page = state.getInt("page");
       split = state.getBoolean("split");
@@ -102,9 +105,20 @@ public final class Workbench extends Activity implements ShellService.Listener {
     if (page == 0) render();
   }
 
+  @Override protected void onPause() {
+    if (ads != null) ads.pause();
+    super.onPause();
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    if (ads != null) ads.resume();
+  }
+
   @Override
   protected void onDestroy() {
     if (service != null && service.listener == this) service.listener = null;
+    ads.destroy();
     vpn.close();
     if (bound) unbindService(connection);
     super.onDestroy();
@@ -326,11 +340,47 @@ public final class Workbench extends Activity implements ShellService.Listener {
         });
   }
 
+  void openChannel() {
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/dogeshell")));
+    } catch (ActivityNotFoundException missingBrowser) {
+      copy("https://t.me/dogeshell");
+      toast("Channel link copied");
+    }
+  }
+
+  @Override public void onWindowFocusChanged(boolean focused) {
+    super.onWindowFocusChanged(focused);
+    if (focused) welcomeWhenReady();
+  }
+
+  private void welcomeWhenReady() {
+    if (onboardingStarted || service == null || !service.ready || !hasWindowFocus()
+        || isFinishing() || isDestroyed()) return;
+    onboardingStarted = true;
+    if (prefs.getBoolean("channelInviteSeen", false)) {
+      ads.beginConsent();
+      return;
+    }
+    AlertDialog dialog = new AlertDialog.Builder(this)
+        .setTitle("Join DogeShell")
+        .setMessage("Get release announcements and Android coding tutorials on our Telegram channel.")
+        .setPositiveButton("Join on Telegram", (d, n) -> openChannel())
+        .setNegativeButton("Later", null).create();
+    dialog.setOnDismissListener(d -> {
+      prefs.edit().putBoolean("channelInviteSeen", true).apply();
+      if (!isFinishing() && !isDestroyed()) ads.beginConsent();
+    });
+    dialog.show();
+  }
+
   void go(int i) {
     if (page == 0 && i != 0)
       getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+    if (page == 2 && i != 2) ads.pause();
     page = i;
     render();
+    if (i == 2) ads.resume();
   }
 
   void render() {
@@ -393,6 +443,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       weight(nav, b);
     }
     root.addView(nav, -1, dp(46));
+    root.post(this::welcomeWhenReady);
   }
 
   void terminal() {

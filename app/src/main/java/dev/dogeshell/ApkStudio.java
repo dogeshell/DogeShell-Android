@@ -28,80 +28,75 @@ final class ApkStudio {
 
   void show() {
     Path p = current();
-    List<String> items =
-        new ArrayList<>(
-            Arrays.asList("Import APK", "Open previous project", "Install or repair tools"));
-    if (p != null)
-      Collections.addAll(
-          items,
-          "Decode APK",
-          "Edit project files (XML, assets, smali)",
-          "Change app name",
-          "Replace launcher icon",
-          "Build edited project and sign",
-          "Sign original APK (ignores edits)",
-          "Install or export a signed APK");
-    new AlertDialog.Builder(a)
-        .setTitle(p == null ? "APK Studio" : "APK Studio · " + p.getFileName())
-        .setItems(
-            items.toArray(new String[0]),
-            (d, i) -> {
-              switch (i) {
-                case 0:
-                  pick("*/*", 85);
-                  break;
-                case 1:
-                  projects();
-                  break;
-                case 2:
-                  install();
-                  break;
-                case 3:
-                  if (tools("apktool"))
-                    new AlertDialog.Builder(a)
-                        .setTitle("Decode mode")
-                        .setItems(
-                            new String[] {
-                              "Full project (resources + smali)",
-                              "Resources only (preserve original DEX)"
-                            },
-                            (x, k) -> job(p, "decode", k == 0 ? "full" : "resources"))
-                        .show();
-                  break;
-                case 4:
-                  if (decoded(p)) a.files.enter(p.resolve("decoded"));
-                  break;
-                case 5:
-                  if (decoded(p))
-                    a.input(
-                        "New app name",
-                        "",
-                        s ->
-                            a.work(
-                                () -> {
-                                  ApkResources.edit(p.resolve("decoded"), s, null);
-                                  return true;
-                                },
-                                ok -> a.toast("App label changed. Rebuild to apply.")));
-                  break;
-                case 6:
-                  if (decoded(p)) {
-                    a.prefs.edit().putString("studioIconId", p.getFileName().toString()).apply();
-                    pick("image/*", 86);
-                  }
-                  break;
-                case 7:
-                  if (decoded(p) && tools("apktool", "aapt2", "apksigner", "zipalign", "keytool"))
-                    sign(p, "build");
-                  break;
-                case 8:
-                  if (tools("apksigner", "zipalign", "keytool")) sign(p, "sign");
-                  break;
-                default:
-                  outputs(p);
-              }
-            })
-        .show();
+    boolean ready = p != null && Files.isRegularFile(p.resolve("decoded/apktool.yml"));
+    android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+    android.widget.LinearLayout list = a.box(true);
+    a.pad(list, 16, 12);
+    list.setBackgroundColor(Workbench.BG);
+    scroll.addView(list);
+    AlertDialog dialog = new AlertDialog.Builder(a).setTitle("APK Studio")
+        .setView(scroll).setNegativeButton("Close", null).create();
+    a.title(list, p == null ? "Start a project" : p.getFileName().toString(),
+        p == null ? "Import your standalone APK to begin." : ready
+            ? "Decoded project ready to edit and rebuild." : "APK imported. Decode it to edit its files.");
+    group(list, "1 · Set up");
+    action(list, dialog, "Import APK", "Choose a standalone APK from your device.", () -> pick("*/*", 85));
+    action(list, dialog, "Open previous project", "Continue working on an imported APK.", this::projects);
+    action(list, dialog, "Install or repair tools", "Prepare Apktool, AAPT2, zipalign and signing tools.", this::install);
+    if (p != null) {
+      group(list, "2 · Decode and edit");
+      action(list, dialog, "Decode APK", "Choose a full project with smali or resources only.", () -> {
+        if (tools("apktool")) new AlertDialog.Builder(a).setTitle("Decode mode")
+            .setItems(new String[]{"Full project (resources + smali)", "Resources only (preserve original DEX)"},
+                (d, i) -> job(p, "decode", i == 0 ? "full" : "resources")).show();
+      });
+      if (ready) {
+        Path tree = p.resolve("decoded");
+        action(list, dialog, "Edit project files", "Browse XML, smali and assets.", () -> a.files.enter(tree));
+        Path manifest = tree.resolve("AndroidManifest.xml");
+        if (Files.isRegularFile(manifest))
+          action(list, dialog, "Edit AndroidManifest.xml", "Open the decoded manifest in the text editor.", () -> a.files.edit(manifest));
+        for (String dir : new String[]{"res", "assets", "smali"}) {
+          Path sub = tree.resolve(dir);
+          if (Files.isDirectory(sub))
+            action(list, dialog, "Browse " + dir, "Open the decoded " + dir + " folder.", () -> a.files.enter(sub));
+        }
+        action(list, dialog, "Change app name", "Set the launcher label for the next build.", () ->
+            a.input("New app name", "", name -> a.work(() -> {
+              ApkResources.edit(tree, name, null);
+              return true;
+            }, ok -> a.toast("App label changed. Rebuild to apply."))));
+        action(list, dialog, "Replace launcher icon", "Choose a new image from this device.", () -> {
+          a.prefs.edit().putString("studioIconId", p.getFileName().toString()).apply();
+          pick("image/*", 86);
+        });
+      }
+      group(list, "3 · Build and test");
+      if (ready)
+        action(list, dialog, "Build edited project and sign", "Compile your edits and verify a signed test APK.", () -> {
+          if (tools("apktool", "aapt2", "apksigner", "zipalign", "keytool")) sign(p, "build");
+        });
+      action(list, dialog, "Sign original APK", "Sign the imported APK without applying edits.", () -> {
+        if (tools("apksigner", "zipalign", "keytool")) sign(p, "sign");
+      });
+      action(list, dialog, "Install or export a signed APK", "Choose a verified output, newest first.", () -> outputs(p));
+    }
+    group(list, "Help");
+    action(list, dialog, "Quick guide", "Learn which buttons to use for your first edit.", () ->
+        new AlertDialog.Builder(a).setTitle("Your first APK edit")
+            .setMessage("1. Install tools and import an APK you own.\n\n2. Decode the full project. Use Change app name for a simple first edit.\n\n3. Build edited project and sign. Reuse the project test key for later updates.\n\n4. Install or export the newest rebuilt APK. Android checks the signing key before installing an update.")
+            .setPositiveButton("Back to Studio", (d, i) -> show()).show());
+    dialog.show();
+  }
+
+  void group(android.widget.LinearLayout list, String text) {
+    android.widget.TextView heading = a.label(text, 15, a.accent, true);
+    heading.setPadding(0, a.dp(18), 0, a.dp(2));
+    list.addView(heading);
+  }
+
+  void action(android.widget.LinearLayout list, AlertDialog dialog, String text, String detail, Runnable run) {
+    a.card(list, text, detail, () -> { dialog.dismiss(); run.run(); });
   }
 
   void pick(String type, int code) {

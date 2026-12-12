@@ -523,7 +523,12 @@ final class FilePanel {
             }
             return true;
           },
-          ok -> a.toast("Exported"));
+          ok -> {
+            a.toast("Exported");
+            Path project = a.studio.current();
+            if (project != null && file.getParent().equals(project.resolve("outputs"))
+                && file.toString().endsWith(".apk")) a.ads.finishedExport();
+          });
       return;
     }
     if (request != 71 || importDir == null) return;
