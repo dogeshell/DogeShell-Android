@@ -5,10 +5,14 @@ On Linux, install JDK 17 or 21, Python 3.9+, Android SDK command-line tools, pla
 ```sh
 git clone https://github.com/dogeshell/DogeShell-Android.git
 cd DogeShell-Android
+curl -fL https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1.apk -o /tmp/DogeShell-v1.apk
+python3 scripts/restore_runtime.py /tmp/DogeShell-v1.apk
 sdkmanager "platforms;android-35" "build-tools;35.0.0"
 sh scripts/test.sh
 python3 scripts/build.py --out build/DogeShell-arm64.apk
 ```
+
+Git clones and GitHub’s automatically generated source archives need the runtime restoration step above. It checks the signed release file’s SHA-256 and restores two large binary inputs: the bootstrap and the ARM64 tunnel executable. The complete [DogeShell-v1-source.zip](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1-source.zip) already includes both files.
 
 The build script checks the bundled runtime digests, compiles resources and DEX, aligns the APK, signs it and verifies the result. The default test keystore is created locally under `~/.android/`. For your own distribution use `--keystore` and `--alias` with the keystore password supplied through `DOGE_STORE_PASS`. Keep signing keys private. Locally signed APKs have a different signing identity from the published build.
 
