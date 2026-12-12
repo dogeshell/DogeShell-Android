@@ -1,0 +1,43 @@
+name: Build DogeShell Android
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-build.yml'
+      - 'app/**'
+      - 'vendor/**'
+      - 'scripts/**'
+      - 'gradle.properties'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Restore verified native inputs
+        run: |
+          curl -fLsS --retry 3 https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1.apk -o "$RUNNER_TEMP/runtime.apk"
+          python3 scripts/restore_runtime.py "$RUNNER_TEMP/runtime.apk"
+      - name: Test and assemble
+        run: |
+          sh scripts/test.sh
+          gradle --no-daemon :app:assembleDebug :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DogeShell-Android-build
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
