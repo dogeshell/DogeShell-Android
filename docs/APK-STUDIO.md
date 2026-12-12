@@ -2,6 +2,8 @@
 
 Start with a standalone APK you own or have permission to modify. Use a test device for installation. Save your original APK so you can compare the result.
 
+The Studio groups buttons under **Set up**, **Decode and edit**, and **Build and test**. After decoding, shortcuts appear for the manifest and available resource, asset and smali folders. **Quick guide** reopens the walkthrough.
+
 1. In **Tools → APK Studio**, choose **Install or repair tools** and wait for the package operation to finish. This downloads the build dependencies.
 2. Choose **Import APK**, pick the file and name the project. Open **Decode APK → Full project (resources + smali)** for a decoded project. Resources-only decoding keeps the original compiled DEX.
 3. Choose **Edit project files**. For a first edit, change a visible string in a resource XML file and save. The name and launcher icon shortcuts handle common changes. To swap an image, open its file action and choose **Replace file from device**.
