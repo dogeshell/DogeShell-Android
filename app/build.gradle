@@ -4,6 +4,8 @@ plugins {
 android {
     namespace 'com.termux'
     compileSdk 35
+    // The GitHub terminal build needs target 28 to execute its user-installed Linux tools.
+    lint { disable 'ExpiredTargetSdkVersion' }
     buildFeatures { aidl true; buildConfig true }
     defaultConfig {
         applicationId 'com.termux'
