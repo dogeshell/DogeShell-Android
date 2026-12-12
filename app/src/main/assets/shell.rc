@@ -1,0 +1,36 @@
+[ -r "$PREFIX/etc/bash.bashrc" ] && . "$PREFIX/etc/bash.bashrc"
+[ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+printf '\033[1;32m%s\033[0m\n' "$DOGE_BANNER"
+[ -z "$DOGE_MOTD" ] || printf '%s\n' "$DOGE_MOTD"
+case "$DOGE_PROMPT" in
+  path) PS1='\w \$ ' ;;
+  minimal) PS1='\$ ' ;;
+  *) PS1='\[\e[32m\]${DOGE_HANDLE}\[\e[0m\] \W \$ ' ;;
+esac
+
+# Icons belong to interactive listings. Keep standard ls semantics in pipelines and for options.
+function ls {
+  if [[ ! -t 1 || $# -gt 1 || ${1-} == -* || ! -d ${1:-.} ]]; then
+    command ls "$@"
+    return
+  fi
+  (
+    export LC_ALL=C
+    shopt -s nullglob
+    local entry icon
+    for entry in "${1:-.}"/*; do
+      if [[ -L $entry ]]; then icon='↗'
+      elif [[ -d $entry ]]; then icon='📁'
+      elif [[ -x $entry ]]; then icon='▸'
+      else icon='·'; fi
+      printf '%s  %q\n' "$icon" "${entry##*/}"
+    done
+  )
+}
+
+function pkg {
+  case "${1-}" in
+    install|update) "$BASH" "$PREFIX/../packages.sh" "$@" ;;
+    *) command pkg "$@" ;;
+  esac
+}
