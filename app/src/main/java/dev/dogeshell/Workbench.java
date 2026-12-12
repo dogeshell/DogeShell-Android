@@ -59,10 +59,13 @@ public final class Workbench extends Activity implements ShellService.Listener {
         }
       };
 
+  PanelReports reports;
+
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
     prefs = getSharedPreferences("ui", 0);
+    reports = new PanelReports(this);
     files = new FilePanel(this);
     tools = new ToolPanel(this);
     style = new StylePanel(this);
@@ -106,12 +109,14 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   @Override protected void onPause() {
+    reports.pause();
     if (ads != null) ads.pause();
     super.onPause();
   }
 
   @Override protected void onResume() {
     super.onResume();
+    reports.resume();
     if (ads != null) ads.resume();
   }
 

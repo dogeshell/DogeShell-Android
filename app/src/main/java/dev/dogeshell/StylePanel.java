@@ -70,6 +70,7 @@ final class StylePanel {
                       a.render();
                     })
                 .show());
+    a.reports.settings(l);
     a.card(l, "Terminal colors", "Choose foreground and background colors", this::colors);
     a.card(
         l,
