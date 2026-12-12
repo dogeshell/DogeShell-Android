@@ -176,6 +176,7 @@ final class FilePanel {
             bar();
           });
       a.action(actions, "Copy", () -> buffer(false));
+      a.action(actions, "Create ZIP", this::archive);
       a.action(actions, "Cut", () -> buffer(true));
       if (selected.size() == 1) a.action(actions, "Rename", this::rename);
       a.action(actions, "Delete", this::delete);
@@ -189,6 +190,19 @@ final class FilePanel {
           });
     } else {
       a.action(actions, "＋ New", this::create);
+      a.action(actions, "Device storage", () -> new DeviceFiles(a).open());
+      if (!dir.equals(a.home))
+        a.action(actions, "Start local web here", () -> a.tools.hostDialog(a.home.relativize(dir).toString()));
+      a.action(actions, "APK Studio", () -> {
+        if (dir.startsWith(a.studio.root) && !dir.equals(a.studio.root)) {
+          String project = a.studio.root.relativize(dir).getName(0).toString();
+          if (Files.isRegularFile(a.studio.root.resolve(project).resolve("input.apk"))) {
+            a.studio.select(project);
+            return;
+          }
+        }
+        a.studio.show();
+      });
       a.action(actions, "Inspect folder", () -> new LabPanel(a).groups(dir, true));
       a.action(actions, "AI here", () -> a.ai.choose(dir));
       if (!clipboard.isEmpty()) a.action(actions, "Paste (" + clipboard.size() + ")", this::paste);
@@ -387,6 +401,9 @@ final class FilePanel {
         new ArrayList<>(
             Arrays.asList(
                 "Edit text", "Export a copy", "Share file", "AI edit this file", "Inspect file"));
+    String lower = p.getFileName().toString().toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".zip")) options.add("Extract ZIP into folder");
+    if (lower.endsWith(".apk")) options.add("Decode or sign in APK Studio");
     String runner = runner(p);
     if (runner != null) options.add("Run with " + runner);
     if (a.studio.editableProjectFile(p)) options.add("Replace file from device");
@@ -401,6 +418,9 @@ final class FilePanel {
               } else if (i == 2) share(p);
               else if (i == 3) a.ai.choose(p);
               else if (i == 4) new LabPanel(a).groups(p, true);
+              else if (options.get(i).equals("Extract ZIP into folder")) extract(p);
+              else if (options.get(i).equals("Decode or sign in APK Studio"))
+                a.studio.result(85, ShareFile.uri(a.home.relativize(p).toString()));
               else if (options.get(i).equals("Replace file from device"))
                 a.studio.chooseReplacement(p);
               else
@@ -410,6 +430,30 @@ final class FilePanel {
                     () -> a.tools.execute(runner, p.getParent(), p.toString()));
             })
         .show();
+  }
+
+  void archive() {
+    Path parent = dir;
+    List<Path> sources = new ArrayList<>(selected);
+    a.input("New ZIP archive", "archive.zip", name -> a.work(() -> {
+      if (name.trim().isEmpty()) throw new IOException("Enter an archive name");
+      Path target = Workspace.child(parent, name.toLowerCase(Locale.ROOT).endsWith(".zip") ? name : name + ".zip");
+      ZipFiles.create(a.home, sources, target);
+      return target;
+    }, target -> {
+      a.toast("Created " + target.getFileName());
+      if (a.page == 1 && dir.equals(parent)) { selected.clear(); load(); }
+    }));
+  }
+
+  void extract(Path zip) {
+    String name = zip.getFileName().toString();
+    a.input("Extract into new folder", name.length() > 4 ? name.substring(0, name.length()-4) : "extracted",
+        folder -> a.work(() -> {
+          Path target = Workspace.child(zip.getParent(), folder);
+          ZipFiles.extract(a.home, zip, target);
+          return target;
+        }, target -> { if (a.page == 1 && dir.equals(zip.getParent())) enter(target); }));
   }
 
   void exportCopy(Path p) {
@@ -511,6 +555,7 @@ final class FilePanel {
   }
 
   void result(int request, Uri uri) {
+    if (request == 74) { new DeviceFiles(a).attach(uri); return; }
     if (request == 72 && exportFile != null) {
       Path file = exportFile;
       exportFile = null;

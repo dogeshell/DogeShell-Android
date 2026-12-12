@@ -277,11 +277,12 @@ final class ToolPanel {
     return e;
   }
 
-  void hostDialog() {
+  void hostDialog() { hostDialog(a.prefs.getString("site", "site")); }
+
+  void hostDialog(String saved) {
     if (starting) return;
     LinearLayout l = a.box(true);
     a.pad(l, 20, 8);
-    String saved = a.prefs.getString("site", "site");
     EditText folder = field(l, "Folder relative to home", saved, false),
         port = field(l, "Phone port", a.prefs.getString("sitePort", "8080"), true);
     l.addView(
