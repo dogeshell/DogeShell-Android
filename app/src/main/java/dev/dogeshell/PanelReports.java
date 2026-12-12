@@ -39,14 +39,31 @@ final class PanelReports {
     if(!token().isEmpty()){account();send(false);}
     handler.postDelayed(this,60000);
   }};
+  void recordToolLaunch(){
+    if(!token().isEmpty())a.prefs.edit().putLong("toolLaunches",a.prefs.getLong("toolLaunches",0)+1).apply();
+  }
+  private int recentCrashes(){
+    if(android.os.Build.VERSION.SDK_INT<30)return -1;
+    long since=Math.max(a.prefs.getLong("reportSince",System.currentTimeMillis()),System.currentTimeMillis()-86400000L);
+    int count=0;
+    try{
+      android.app.ActivityManager manager=a.getSystemService(android.app.ActivityManager.class);
+      for(android.app.ApplicationExitInfo exit:manager.getHistoricalProcessExitReasons(null,0,32)){
+        if(exit.getTimestamp()<since)continue;
+        int why=exit.getReason();
+        if(why==android.app.ApplicationExitInfo.REASON_CRASH || why==android.app.ApplicationExitInfo.REASON_CRASH_NATIVE)count++;
+      }
+      return count;
+    }catch(RuntimeException unavailable){return -1;}
+  }
   void settings(LinearLayout parent){
     a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":"On · Manage reporting",()->{
       boolean enabled=!token().isEmpty();
       new AlertDialog.Builder(a).setTitle("Optional usage reports")
-        .setMessage("While DogeShell is open, send a random installation ID, Android API level, theme and foreground usage time to dogeshellpanel.xyz. The server sees your network address. Reports expire after 30 days. Receive update and community messages here.")
+        .setMessage("While DogeShell is open, send a random installation ID, Android API level, theme, foreground time, tool-launch count and recent crash count to dogeshellpanel.xyz. The server sees your network address. Reports expire after 30 days. Receive update and community messages here.")
         .setNegativeButton("Close",null).setPositiveButton(enabled?"Turn off":"Enable",(d,i)->{
-          if(enabled){send(true);a.prefs.edit().remove("reportToken").remove("reportMs").remove("noticeSeen").apply();}
-          else{a.prefs.edit().putString("reportToken",UUID.randomUUID().toString()).apply();started=SystemClock.elapsedRealtime();send(false);}
+          if(enabled){send(true);a.prefs.edit().remove("reportToken").remove("reportMs").remove("noticeSeen").remove("toolLaunches").remove("reportSince").apply();}
+          else{a.prefs.edit().putString("reportToken",UUID.randomUUID().toString()).putLong("reportSince",System.currentTimeMillis()).apply();started=SystemClock.elapsedRealtime();send(false);}
           a.render();
         }).show();
     });
@@ -56,6 +73,7 @@ final class PanelReports {
     if(id.isEmpty()||(!forget&&busy))return;
     if(!forget)busy=true;
     final String theme=a.style.theme()[0];final long seconds=a.prefs.getLong("reportMs",0)/1000;
+    long launches=a.prefs.getLong("toolLaunches",0);
     IO.execute(()->{
       HttpsURLConnection c=null;
       try{
@@ -63,7 +81,7 @@ final class PanelReports {
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(5000);c.setReadTimeout(5000);
         c.setRequestMethod("POST");c.setRequestProperty("Authorization","Bearer "+id);
         c.setRequestProperty("Content-Type","application/json");c.setDoOutput(true);
-        JSONObject p=new JSONObject().put("seconds",seconds).put("sdk",android.os.Build.VERSION.SDK_INT).put("theme",theme);
+        JSONObject p=new JSONObject().put("seconds",seconds).put("sdk",android.os.Build.VERSION.SDK_INT).put("theme",theme).put("launches",launches).put("crashes",forget?-1:recentCrashes());
         try(OutputStream out=c.getOutputStream()){out.write(p.toString().getBytes(StandardCharsets.UTF_8));}
         if(c.getResponseCode()!=200||forget)return;
         ByteArrayOutputStream buf=new ByteArrayOutputStream();

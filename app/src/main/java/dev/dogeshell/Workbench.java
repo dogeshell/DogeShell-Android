@@ -613,6 +613,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       command[0] = executable;
       System.arraycopy(args, 0, command, 1, args.length);
       active = service.create(label, cwd, executable, command);
+      reports.recordToolLaunch();
       go(0);
     } catch (RuntimeException e) {
       error(e.getMessage());
