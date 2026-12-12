@@ -17,13 +17,13 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 public final class Workbench extends Activity implements ShellService.Listener {
-  static final int BG = 0xff101615,
-      SURFACE = 0xff1b2421,
-      LINE = 0xff34433c,
-      TEXT = 0xffe1ede4,
-      MUTED = 0xffa1b3a8;
+  static final int BG = 0xff14161a,
+      SURFACE = 0xff202329,
+      LINE = 0xff393e46,
+      TEXT = 0xffedf0f5,
+      MUTED = 0xffacb4c0;
   static final String[] PAGES = {"Terminal", "Files", "Tools", "Style"};
-  int accent = 0xffa7f985, page = 0;
+  int accent = 0xff9cbeed, page = 0;
   LinearLayout root, body, nav;
   SharedPreferences prefs;
   ShellService service;
@@ -299,7 +299,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
   void card(LinearLayout l, String title, String detail, Runnable run) {
     LinearLayout card = box(true);
     pad(card, 14, 12);
-    card.setBackground(shape(SURFACE, LINE, 10));
+    card.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x227c9cc8), shape(SURFACE, LINE, 9), null));
     card.setFocusable(true);
     card.setOnClickListener(v -> run.run());
     card.addView(label(title, 17, TEXT, false));
@@ -394,7 +395,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     LinearLayout header = box(false);
     header.setGravity(Gravity.CENTER_VERTICAL);
     pad(header, 13, 0);
-    TextView mark = label("Ð❯", 17, accent, true);
+    TextView mark = label(">_", 16, accent, true);
     mark.setGravity(Gravity.CENTER);
     mark.setBackground(shape(SURFACE, LINE, 8));
     header.addView(mark, dp(42), dp(32));
@@ -404,7 +405,9 @@ public final class Workbench extends Activity implements ShellService.Listener {
     TextView status =
         label(service != null && service.ready ? "●  LOCAL" : "○  SETUP", 11, accent, true);
     header.addView(status);
-    root.addView(header, -1, dp(48));
+    boolean focused = page == 0 && service != null && service.ready && active != null
+        && prefs.getBoolean("focusMode", false);
+    if (!focused) root.addView(header, -1, dp(48));
     line(root);
     body = box(true);
     weight(root, body);
@@ -442,7 +445,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       if (i == page) b.setBackground(shape(SURFACE, 0, 7));
       weight(nav, b);
     }
-    root.addView(nav, -1, dp(46));
+    if (!focused || active == null) root.addView(nav, -1, dp(48));
     root.post(this::welcomeWhenReady);
   }
 
@@ -458,6 +461,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
                 active = s;
                 render();
               });
+      b.setSelected(s == active);
+      if (s == active) b.setBackground(shape(SURFACE, LINE, 7));
       b.setTextColor(s == active ? accent : MUTED);
       b.setOnLongClickListener(
           v -> {
@@ -467,6 +472,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
       tabs.addView(b, -2, dp(40));
     }
     action(tabs, "＋", () -> addShell(home));
+    action(tabs, prefs.getBoolean("focusMode", false) ? "Exit focus" : "Focus", () -> {
+      prefs.edit().putBoolean("focusMode", !prefs.getBoolean("focusMode", false)).apply();
+      render();
+    });
     action(tabs, split ? "Unsplit" : "Split", this::toggleSplit);
     line(body);
     LinearLayout panes =

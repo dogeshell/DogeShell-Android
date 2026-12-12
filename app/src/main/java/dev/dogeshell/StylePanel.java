@@ -11,10 +11,11 @@ final class StylePanel {
   static final String ALL =
       "ESC CTRL ALT TAB ← ↑ ↓ → HOME END PGUP PGDN ENTER BKSP PASTE / - | : ~ _ = .";
   static final String[][] THEMES = {
-    {"Graphite", "#101615", "#DCEBE0", "#A7F985"},
+    {"Graphite", "#101216", "#E3E8EF", "#9CBEED"},
     {"Matrix", "#050D08", "#AEF6B2", "#66F58C"},
     {"Neon", "#171225", "#F2DFFA", "#FF98D1"},
-    {"OLED", "#000000", "#EEEEEE", "#89CEFF"}
+    {"OLED", "#000000", "#EEEEEE", "#89CEFF"},
+    {"Paper", "#F6F5F1", "#232933", "#3874B2"}
   };
   final Workbench a;
   Typeface bundled;
@@ -24,7 +25,7 @@ final class StylePanel {
   }
 
   String[] theme() {
-    return THEMES[Math.max(0, Math.min(3, a.prefs.getInt("theme", 0)))];
+    return THEMES[Math.max(0, Math.min(THEMES.length - 1, a.prefs.getInt("theme", 0)))];
   }
 
   int accent() {
@@ -53,7 +54,7 @@ final class StylePanel {
     LinearLayout l = a.scrolling();
     a.title(
         l,
-        "Make it yours",
+        "Appearance",
         "Appearance changes apply immediately. Banner and prompt changes appear in new shells.");
     a.card(
         l,
@@ -63,7 +64,7 @@ final class StylePanel {
             new AlertDialog.Builder(a)
                 .setTitle("Theme")
                 .setItems(
-                    new String[] {"Graphite", "Matrix", "Neon", "OLED"},
+                    new String[] {"Graphite", "Matrix", "Neon", "OLED", "Paper"},
                     (d, i) -> {
                       a.prefs.edit().putInt("theme", i).remove("bg").remove("fg").apply();
                       a.render();
