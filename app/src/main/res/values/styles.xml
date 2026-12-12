@@ -1,4 +1,4 @@
 <resources><style name="DogeTheme" parent="android:style/Theme.Material.NoActionBar">
-<item name="android:fontFamily">sans</item><item name="android:colorAccent">#A7F985</item>
-<item name="android:windowBackground">#101615</item><item name="android:statusBarColor">#101615</item><item name="android:navigationBarColor">#101615</item>
+<item name="android:fontFamily">sans</item><item name="android:colorAccent">#9CBEED</item>
+<item name="android:windowBackground">#14161A</item><item name="android:statusBarColor">#14161A</item><item name="android:navigationBarColor">#14161A</item>
 </style></resources>
