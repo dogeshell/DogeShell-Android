@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.termux" android:versionCode="5" android:versionName="1.0.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <application android:label="DogeShell" android:icon="@drawable/doge_icon" android:theme="@style/DogeTheme" android:allowBackup="false" android:extractNativeLibs="true">
+        <activity android:name="dev.dogeshell.Workbench" android:exported="true" android:resizeableActivity="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <provider android:name="dev.dogeshell.ShareFile" android:authorities="com.termux.doge.share" android:exported="false" android:grantUriPermissions="true"/>
+        <service android:name="dev.dogeshell.ShellService" android:exported="false"/>
+    </application>
+</manifest>
