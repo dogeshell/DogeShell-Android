@@ -40,3 +40,7 @@ If a workflow fails, include your Android version, device model, the exact menu 
 ## Community and ads
 
 Use **Join on Telegram** in the welcome invite or **Tools → Join DogeShell on Telegram**. **Later** dismisses the invite. Joining is optional. The Tools screen includes a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after exporting a signed APK. Ad availability depends on connectivity, consent and AdMob. [Privacy details](docs/AD-PRIVACY.md)
+
+### Terminal appearance
+
+Choose **Style → Theme → Paper** for a light terminal or **Graphite** for a dark one. Tap **Focus** in the terminal tab strip to hide the title bar and bottom navigation. Tap **Exit focus** in the same strip to bring them back. Swipe the strip sideways if you have many sessions open.
