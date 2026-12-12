@@ -3,7 +3,9 @@
 Run Bash on your phone, preview a website in your browser, or edit and sign a test build of your own Android app. DogeShell combines a terminal, touch-friendly file manager and APK Studio in one workspace.
 
 [![Download signed Android APK](https://img.shields.io/badge/Download%20APK-Android%20ARM64-196942?style=for-the-badge)](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1.apk)  
-[Release notes and download](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1) · Android 8+ · ARM64 · app version 1.0.1
+[Release notes and download](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1) · Android 8+ · ARM64 · app version 1.1.0
+
+[![Join DogeShell on Telegram](https://img.shields.io/badge/Join_DogeShell-Telegram-1677A7?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/dogeshell)
 
 ## First five minutes
 
@@ -34,3 +36,7 @@ Download the [complete source ZIP](https://github.com/dogeshell/DogeShell-Androi
 Android app code lives in [app](app/), build commands in [scripts](scripts/) and regression checks in [tests](tests/). DogeShell is independently maintained and includes upstream Termux components. See the [license](LICENSE) and [third-party credits](docs/CREDITS.md).
 
 If a workflow fails, include your Android version, device model, the exact menu action and the error text in a [GitHub issue](https://github.com/dogeshell/DogeShell-Android/issues).
+
+## Community and ads
+
+Use **Join on Telegram** in the welcome invite or **Tools → Join DogeShell on Telegram**. **Later** dismisses the invite. Joining is optional. The Tools screen includes a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after exporting a signed APK. Ad availability depends on connectivity, consent and AdMob. [Privacy details](docs/AD-PRIVACY.md)
