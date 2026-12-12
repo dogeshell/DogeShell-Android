@@ -9,7 +9,7 @@ Run Bash in one tab, edit the same project in **Files**, and watch its tests in 
 
 **Compatibility** · Android 8.0 or later · ARM64 · Main personal profile
 
-**Release** · v1 · App version 1.1.0 · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
+**Release** · v1 · App version 1.3.0 · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
 
 ## Inside the workspace
 
@@ -61,3 +61,7 @@ The bundled shell, file editor, static preview and Developer Lab work locally af
 - **Ads and privacy.** The Tools screen supports a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after a signed APK export. [Ad placements and privacy controls](docs/AD-PRIVACY.md)
 - **Report a problem.** Include your Android version, device model, the action you selected and the exact error message. Remove API keys and private project contents from logs. [GitHub issues](https://github.com/dogeshell/DogeShell-Android/issues)
 - **License and attribution.** DogeShell is independently maintained. Its original code is licensed under GPL-3.0-only. The repository includes the upstream Termux terminal engine and notices for bundled components. [License](LICENSE) · [Third-party credits](docs/CREDITS.md)
+
+## File manager
+
+Open **Files → Device storage** to choose a phone folder with the Android picker. Open a file there to copy it into the current workspace folder. Long-press workspace files to copy, move, rename, delete or create a ZIP. Tap a ZIP to extract into a new folder. Tap an APK to import it into APK Studio, decode, edit, rebuild and sign. Inside a workspace project, **Start local web here** previews that folder on this phone.
