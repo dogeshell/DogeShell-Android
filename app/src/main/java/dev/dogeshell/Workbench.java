@@ -108,16 +108,21 @@ public final class Workbench extends Activity implements ShellService.Listener {
     if (page == 0) render();
   }
 
+  @Override protected void onStart() {
+    super.onStart();
+    if (ads != null) ads.startSession();
+  }
+
   @Override protected void onPause() {
     reports.pause();
-    if (ads != null) ads.pause();
+    if (ads != null) { ads.activityPaused(); ads.pause(); }
     super.onPause();
   }
 
   @Override protected void onResume() {
     super.onResume();
     reports.resume();
-    if (ads != null) ads.resume();
+    if (ads != null) { ads.resume(); ads.activityResumed(); }
   }
 
   @Override
@@ -357,6 +362,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
 
   @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
+    if (ads != null) ads.focusChanged(focused);
     if (focused && reports != null && !prefs.getBoolean("panelOfferSeen",false)) reports.offerConnection();
     else if (focused) welcomeWhenReady();
   }

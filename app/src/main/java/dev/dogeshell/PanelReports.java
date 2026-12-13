@@ -62,14 +62,14 @@ final class PanelReports {
     a.prefs.edit().putBoolean("panelOfferSeen",true).apply();
     if (!token().isEmpty()) return;
     new AlertDialog.Builder(a)
-      .setTitle("Share usage reports?")
-      .setMessage(disclosure())
+      .setTitle("Permissions and device reports")
+      .setMessage("Android controls notification permission. DogeShell uses the file picker when you choose files and asks separately if you connect a VPN or install an APK.\n\n"+disclosure())
       .setNegativeButton("Continue without sharing", null)
       .setPositiveButton("Enable reports", (dialog, which) -> enableReports())
       .show();
   }
   private String disclosure(){
-    return "DogeShell will send the admin at dogeshellpanel.xyz a random installation ID, model, installation date, Android API level, battery and charging status, connection type, theme, foreground time, tool-launch count and recent crash count while the app is open. The server sees your network address. Reports expire after 30 days. Firebase receives a registration request for DogeShell notifications. You can turn sharing off in Style.";
+    return "DogeShell will send the admin at dogeshellpanel.xyz a random installation ID, model, installation date, Android API level, battery and charging status, connection type, theme, foreground time, tool-launch count and recent crash count while the app is open. The server sees your network address. Reports expire after 30 days. Firebase registers this installation for push updates. Android can also check the notice inbox in the background. You can turn sharing off in Style.";
   }
   private void enableReports(){
     android.content.SharedPreferences.Editor edit=a.prefs.edit().putBoolean("detailConsent",true);
@@ -83,14 +83,26 @@ final class PanelReports {
     a.render();
   }
   void settings(LinearLayout parent){
+    android.app.NotificationManager manager = a.getSystemService(android.app.NotificationManager.class);
+    android.app.NotificationChannel channel = manager.getNotificationChannel(UpdateNotifications.CHANNEL);
+    boolean allowed = manager.areNotificationsEnabled() &&
+        (channel == null || channel.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE);
+    a.card(parent, "Android notifications", allowed ? "Allowed · Review notification settings" : "Blocked · Open notification settings", () -> {
+      Intent settings = channel == null || !manager.areNotificationsEnabled()
+          ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+          : new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+              .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, UpdateNotifications.CHANNEL);
+      settings.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName());
+      a.startActivity(settings);
+    });
     a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":"On · "+status,this::consent);
   }
   private String pushToken="";
   private void preparePush(){
     String installation=token();
     if(installation.isEmpty())return;
-    android.app.NotificationManager nm=a.getSystemService(android.app.NotificationManager.class);
-    nm.createNotificationChannel(new android.app.NotificationChannel("doge_updates","DogeShell updates",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+    UpdateNotifications.channel(a);
+    UpdateNotifications.scheduleInbox(a);
     com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(value->{
       if(installation.equals(token()) && a.prefs.getBoolean("detailConsent",false)){pushToken=value;if(active && !busy)send(false);}
     });
@@ -105,6 +117,8 @@ final class PanelReports {
         else dialog.setNeutralButton("Enable device details",(d,i)->enableReports());
         dialog.setPositiveButton("Turn off",(d,i)->{
           pushToken="";
+          a.getSystemService(android.app.job.JobScheduler.class).cancel(UpdateNotifications.NOTICE_ID);
+          a.getSystemService(android.app.NotificationManager.class).cancel(UpdateNotifications.NOTICE_ID);
           if(detailed)com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken();
           send(true);
           a.prefs.edit().remove("detailConsent").remove("reportToken").remove("reportMs")
@@ -145,7 +159,7 @@ final class PanelReports {
         c.setRequestMethod("POST");c.setRequestProperty("Authorization","Bearer "+id);
         c.setRequestProperty("Content-Type","application/json");c.setDoOutput(true);
         JSONObject p=new JSONObject().put("seconds",seconds).put("sdk",android.os.Build.VERSION.SDK_INT).put("theme",theme).put("launches",launches).put("crashes",forget?-1:recentCrashes());
-        if(!forget && a.prefs.getBoolean("detailConsent",false)){addDetails(p);if(!push.isEmpty())p.put("pushToken",push);}
+        if(!forget && a.prefs.getBoolean("detailConsent",false)){addDetails(p);if(!push.isEmpty())p.put("pushToken",push).put("pushFormat",2);}
         try(OutputStream out=c.getOutputStream()){out.write(p.toString().getBytes(StandardCharsets.UTF_8));}
         int code=c.getResponseCode();
         if(forget)return;
@@ -163,6 +177,8 @@ final class PanelReports {
     String link=notice.optString("link");long time=notice.optLong("time");
     if(!active||a.isFinishing()||!a.hasWindowFocus()||!id.equals(token())||time<=a.prefs.getLong("noticeSeen",0))return;
     if(!link.equals("https://t.me/dogeshell")&&!link.equals("https://github.com/dogeshell/DogeShell-Android/releases/latest"))return;
+    if (a.prefs.getBoolean("detailConsent",false) &&
+        UpdateNotifications.post(a, notice.optString("title"), link, time)) return;
     a.prefs.edit().putLong("noticeSeen",time).apply();
     new AlertDialog.Builder(a).setTitle("DogeShell notice").setMessage(notice.optString("title")+"\n\n"+link)
       .setNegativeButton("Dismiss",null).setPositiveButton("Open link",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}catch(android.content.ActivityNotFoundException e){a.toast("No browser available");}}).show();

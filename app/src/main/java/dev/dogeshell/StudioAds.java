@@ -2,6 +2,8 @@ package dev.dogeshell;
 
 import android.app.AlertDialog;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import com.google.android.gms.ads.*;
@@ -22,6 +24,44 @@ final class StudioAds {
   private InterstitialAd inter;
   private RewardedAd reward;
   private long interTime, rewardTime;
+
+  private static final long OFFER_DELAY = 30000L;
+  private final Handler timer = new Handler(Looper.getMainLooper());
+  private final Runnable offer = this::maybeOffer;
+  private long remaining = OFFER_DELAY, focusedSince;
+  private boolean sessionOfferUsed, resumed;
+
+  void startSession() {
+    if (!fullScreen) {
+      remaining = OFFER_DELAY;
+      sessionOfferUsed = false;
+    }
+  }
+
+  void focusChanged(boolean focused) {
+    timer.removeCallbacks(offer);
+    if (focusedSince != 0) {
+      remaining = Math.max(0L, remaining - (SystemClock.elapsedRealtime() - focusedSince));
+      focusedSince = 0;
+    }
+    if (focused && resumed && !sessionOfferUsed && !fullScreen && !quiet()) {
+      focusedSince = SystemClock.elapsedRealtime();
+      timer.postDelayed(offer, remaining);
+    }
+  }
+
+  private void maybeOffer() {
+    if (!initialized || !allowed() || !resumed || !a.hasWindowFocus() || fullScreen || sessionOfferUsed) return;
+    if (focusedSince == 0 || SystemClock.elapsedRealtime() - focusedSince < remaining) return;
+    sessionOfferUsed = true;
+    new AlertDialog.Builder(a).setTitle("One hour without ads")
+        .setMessage("Finish one rewarded ad to pause banner and interstitial ads for an hour.")
+        .setNegativeButton("Keep using DogeShell", null)
+        .setPositiveButton("Watch ad", (d, i) -> requestReward()).show();
+  }
+
+  void activityResumed() { resumed = true; focusChanged(a.hasWindowFocus()); }
+  void activityPaused() { resumed = false; focusChanged(false); }
 
   StudioAds(Workbench a) {
     this.a = a;
@@ -58,6 +98,7 @@ final class StudioAds {
     MobileAds.initialize(a.getApplicationContext(), ignored -> a.runOnUiThread(() -> {
       initializing = false;
       initialized = true;
+      focusChanged(a.hasWindowFocus());
       if (alive() && a.page == 2) a.render();
     }));
   }
@@ -164,7 +205,7 @@ final class StudioAds {
             rewardLoading = false;
             if (!allowed()) return;
             reward = loaded; rewardTime = SystemClock.elapsedRealtime();
-            if (a.page == 2 && a.hasWindowFocus() && !fullScreen)
+            if (resumed && a.hasWindowFocus() && !fullScreen)
               new AlertDialog.Builder(a).setTitle("Your rewarded ad is ready")
                   .setNegativeButton("Later", null).setPositiveButton("Watch now", (d,i) -> requestReward()).show();
           }
