@@ -17,11 +17,11 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 public final class Workbench extends Activity implements ShellService.Listener {
-  static final int BG = 0xff14161a,
-      SURFACE = 0xff202329,
-      LINE = 0xff393e46,
+  static final int BG = 0xff101219,
+      SURFACE = 0xff1c202c,
+      LINE = 0xff363c49,
       TEXT = 0xffedf0f5,
-      MUTED = 0xffacb4c0;
+      MUTED = 0xffa6adbf;
   static final String[] PAGES = {"Terminal", "Files", "Tools", "Style"};
   int accent = 0xff9cbeed, page = 0;
   LinearLayout root, body, nav;
@@ -60,6 +60,38 @@ public final class Workbench extends Activity implements ShellService.Listener {
       };
 
   PanelReports reports;
+  FloatingTerminal floating;
+  private static final int OVERLAY_ACCESS = 93;
+
+  void toggleFloating() {
+    if (floating != null) { closeFloating(); return; }
+    if (!android.provider.Settings.canDrawOverlays(this)) {
+      confirm("Float the current terminal?", "Allow DogeShell to display a movable terminal above other apps. Close the window with × at any time.", () -> {
+        try {
+          startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+              android.net.Uri.parse("package:" + getPackageName())), OVERLAY_ACCESS);
+        } catch (ActivityNotFoundException e) { error("Android overlay settings are unavailable on this device."); }
+      });
+      return;
+    }
+    if (active == null || service == null) return;
+    floating = new FloatingTerminal(this, active);
+    try {
+      floating.show();
+      render();
+      moveTaskToBack(true);
+    } catch (RuntimeException unavailable) {
+      closeFloating();
+      error("Android could not display the floating terminal. Check display-over-apps access.");
+    }
+  }
+  void closeFloating() {
+    if (floating == null) return;
+    floating.remove();
+    floating = null;
+    if (!isFinishing() && !isDestroyed()) render();
+  }
+
 
   @Override
   public void onCreate(Bundle state) {
@@ -105,6 +137,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   @Override
   public void onConfigurationChanged(Configuration config) {
     super.onConfigurationChanged(config);
+    if (floating != null) floating.resize();
     if (page == 0) render();
   }
 
@@ -121,6 +154,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
 
   @Override protected void onResume() {
     super.onResume();
+    if (floating != null && !android.provider.Settings.canDrawOverlays(this)) closeFloating();
     reports.resume();
     if (ads != null) { ads.resume(); ads.activityResumed(); }
   }
@@ -128,6 +162,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   @Override
   protected void onDestroy() {
     if (service != null && service.listener == this) service.listener = null;
+    if (floating != null) { floating.remove(); floating = null; }
     ads.destroy();
     vpn.close();
     if (bound) unbindService(connection);
@@ -147,6 +182,11 @@ public final class Workbench extends Activity implements ShellService.Listener {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == OVERLAY_ACCESS) {
+      if (android.provider.Settings.canDrawOverlays(this) && floating == null) toggleFloating();
+      else toast("Floating terminal needs display-over-apps access");
+      return;
+    }
     if (request >= 81 && request <= 83) {
       vpn.result(request, result, data);
       return;
@@ -191,6 +231,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   public void frame(TerminalSession s) {
+    if (floating != null && floating.session == s) floating.terminal.onScreenUpdated();
     TerminalView v = visible.get(s);
     if (v != null) v.onScreenUpdated();
   }
@@ -266,7 +307,12 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   void action(LinearLayout row, String name, Runnable run) {
-    row.addView(button(name, run), -2, dp(44));
+    Button chip = button(name, run);
+    chip.setTextSize(12);
+    chip.setBackground(shape(SURFACE, LINE, 9));
+    LinearLayout.LayoutParams pos = new LinearLayout.LayoutParams(-2, dp(34));
+    pos.setMargins(dp(3), dp(5), dp(2), dp(5));
+    row.addView(chip,pos);
   }
 
   void weight(LinearLayout row, View view) {
@@ -307,16 +353,26 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   void card(LinearLayout l, String title, String detail, Runnable run) {
-    LinearLayout card = box(true);
-    pad(card, 14, 12);
+    LinearLayout card = box(false);
+    card.setGravity(Gravity.CENTER_VERTICAL);
+    pad(card, 11, 10);
     card.setBackground(new android.graphics.drawable.RippleDrawable(
         android.content.res.ColorStateList.valueOf(0x227c9cc8), shape(SURFACE, LINE, 9), null));
     card.setFocusable(true);
     card.setOnClickListener(v -> run.run());
-    card.addView(label(title, 17, TEXT, false));
+    ImageView icon = new ImageView(this);
+    icon.setImageDrawable(new WorkspaceIcon(title,title.equals("End workspace")?0xffff777b:0xffcbd6e5,dp(22)));
+    icon.setBackground(shape(0xff2a303d, LINE, 7));
+    icon.setScaleType(ImageView.ScaleType.CENTER);
+    card.addView(icon, dp(35),dp(35));
+    LinearLayout copy=box(true);
+    pad(copy,11,0);
+    card.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+    copy.addView(label(title, 16, TEXT, false));
     TextView small = label(detail, 13, MUTED, false);
     small.setPadding(0, dp(3), 0, 0);
-    card.addView(small);
+    copy.addView(small);
+    card.addView(label("›",20,MUTED,false));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
     lp.topMargin = dp(8);
     l.addView(card, lp);
@@ -402,20 +458,34 @@ public final class Workbench extends Activity implements ShellService.Listener {
     altButton = null;
     accent = style.accent();
     root = box(true);
-    root.setBackgroundColor(BG);
+    root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        new int[]{0xff131922, BG, 0xff171a29}));
+    getWindow().setStatusBarColor(0xff11131a);
+    getWindow().setNavigationBarColor(BG);
     setContentView(root);
     LinearLayout header = box(false);
     header.setGravity(Gravity.CENTER_VERTICAL);
     pad(header, 13, 0);
-    TextView mark = label(">_", 16, accent, true);
+    for (int color : new int[]{0xfffa685e, 0xfff7c052, 0xff52cb6b}) {
+      View dot=new View(this);
+      dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      dot.setBackground(shape(color,0,8));
+      LinearLayout.LayoutParams d=new LinearLayout.LayoutParams(dp(8),dp(8));
+      d.rightMargin=dp(5);
+      header.addView(dot,d);
+    }
+    TextView mark = label("›_", 16, 0xffa1edee, true);
     mark.setGravity(Gravity.CENTER);
     mark.setBackground(shape(SURFACE, LINE, 8));
-    header.addView(mark, dp(42), dp(32));
+    header.addView(mark, dp(32), dp(30));
     TextView word = label("DogeShell", 20, TEXT, false);
     pad(word, 9, 0);
     weight(header, word);
     TextView status =
         label(service != null && service.ready ? "●  LOCAL" : "○  SETUP", 11, accent, true);
+    status.setBackground(shape(SURFACE, LINE, 14));
+    status.setTextColor(0xff98dbb0);
+    pad(status,9,4);
     header.addView(status);
     boolean focused = page == 0 && service != null && service.ready && active != null
         && prefs.getBoolean("focusMode", false);
@@ -441,6 +511,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       } else center.addView(new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal));
       return;
     }
+    if (floating != null && !service.sessions.contains(floating.session)) { floating.remove(); floating=null; }
     if (!service.sessions.contains(active))
       active = service.sessions.isEmpty() ? null : service.sessions.get(0);
     if (page == 0) terminal();
@@ -449,15 +520,29 @@ public final class Workbench extends Activity implements ShellService.Listener {
     else style.show();
     line(root);
     nav = box(false);
-    nav.setBackgroundColor(BG);
+    nav.setBackground(shape(0xff1a1f2a,LINE,26));
+    pad(nav,4,3);
     for (int i = 0; i < PAGES.length; i++) {
       final int n = i;
-      Button b = button(PAGES[i], () -> go(n));
-      b.setTextColor(i == page ? accent : MUTED);
-      if (i == page) b.setBackground(shape(SURFACE, 0, 7));
-      weight(nav, b);
+      LinearLayout item=box(true);
+      item.setGravity(Gravity.CENTER);
+      item.setFocusable(true);
+      item.setContentDescription(PAGES[i]);
+      item.setSelected(i == page);
+      item.setOnClickListener(v -> go(n));
+      ImageView glyph=new ImageView(this);
+      glyph.setImageDrawable(new WorkspaceIcon(PAGES[i], i==page?0xffcae7ff:MUTED,dp(20)));
+      item.addView(glyph,dp(21),dp(21));
+      TextView caption=label(PAGES[i],11,i==page?TEXT:MUTED,false);
+      item.addView(caption);
+      if(i==page)item.setBackground(shape(0xff313949,LINE,21));
+      weight(nav,item);
     }
-    if (!focused || active == null) root.addView(nav, -1, dp(48));
+    if (!focused || active == null) {
+      LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,dp(54));
+      dock.setMargins(dp(9),dp(4),dp(9),dp(5));
+      root.addView(nav,dock);
+    }
     root.post(this::welcomeWhenReady);
   }
 
@@ -489,9 +574,11 @@ public final class Workbench extends Activity implements ShellService.Listener {
       render();
     });
     action(tabs, split ? "Unsplit" : "Split", this::toggleSplit);
+    action(tabs, floating == null ? "Float" : "Dock", this::toggleFloating);
     line(body);
     LinearLayout panes =
         box(getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE);
+    pad(panes,10,9);
     weight(body, panes);
     if (split && (secondary == active || !service.sessions.contains(secondary))) secondary = null;
     if (split && secondary == null)
@@ -515,14 +602,18 @@ public final class Workbench extends Activity implements ShellService.Listener {
       Button b = button(key, () -> key(key));
       b.setTypeface(Typeface.MONOSPACE);
       b.setTextColor(TEXT);
-      keys.addView(b, -2, dp(44));
+      b.setTextSize(12);
+      b.setBackground(shape(0xff262c39,LINE,6));
+      LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-2,dp(33));
+      cap.setMargins(dp(2),dp(5),dp(2),dp(5));
+      keys.addView(b,cap);
       if (key.equals("CTRL")) ctrlButton = b;
       if (key.equals("ALT")) altButton = b;
     }
     keyColors();
   }
 
-  void pane(LinearLayout panes, TerminalSession s) {
+  TerminalView makeTerminal(TerminalSession s) {
     TerminalView view = new TerminalView(this, null);
     view.setTerminalViewClient(new ViewClient(this, view, s));
     view.setTextSize(
@@ -531,11 +622,21 @@ public final class Workbench extends Activity implements ShellService.Listener {
     view.setFocusable(true);
     view.setFocusableInTouchMode(true);
     style.terminalColors(s);
+    return view;
+  }
+
+  void pane(LinearLayout panes, TerminalSession s) {
+    if (floating != null && floating.session == s) {
+      Button dock=button("Dock floating terminal", this::closeFloating);
+      weight(panes,dock);
+      return;
+    }
+    TerminalView view=makeTerminal(s);
     visible.put(s, view);
     FrameLayout frame = new FrameLayout(this);
     frame.setPadding(dp(8), dp(4), dp(6), 0);
-    frame.setBackgroundColor(
-        android.graphics.Color.parseColor(prefs.getString("bg", style.theme()[1])));
+    frame.setBackground(shape(android.graphics.Color.parseColor(prefs.getString("bg",style.theme()[1])), LINE, 9));
+    frame.setClipToOutline(true);
     frame.addView(view, -1, -1);
     weight(panes, frame);
     view.attachSession(s);

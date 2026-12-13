@@ -23,6 +23,7 @@ final class FilePanel {
   boolean cut;
   String query = "";
   int generation;
+  Map<Path,String> metadata = new HashMap<>();
   ListView list;
   BaseAdapter adapter;
   LinearLayout actions;
@@ -47,7 +48,12 @@ final class FilePanel {
     search.setText(query);
     search.setTextSize(15);
     a.pad(search, 14, 3);
-    a.body.addView(search, -1, a.dp(44));
+    search.setBackground(a.shape(Workbench.SURFACE,Workbench.LINE,9));
+    search.setCompoundDrawables(new WorkspaceIcon("search",Workbench.MUTED,a.dp(16)),null,null,null);
+    search.setCompoundDrawablePadding(a.dp(7));
+    LinearLayout.LayoutParams field=new LinearLayout.LayoutParams(-1,a.dp(42));
+    field.setMargins(a.dp(10),a.dp(3),a.dp(10),a.dp(6));
+    a.body.addView(search,field);
     search.addTextChangedListener(
         new TextWatcher() {
           public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
@@ -63,7 +69,9 @@ final class FilePanel {
     bar();
     a.line(a.body);
     list = new ListView(a);
-    list.setDividerHeight(1);
+    a.pad(list,10,7);
+    list.setDivider(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+    list.setDividerHeight(a.dp(5));
     list.setFastScrollEnabled(true);
     a.weight(a.body, list);
     adapter =
@@ -87,18 +95,20 @@ final class FilePanel {
             row.removeAllViews();
             a.pad(row, 15, 5);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView icon =
-                a.label(selected.contains(p) ? "✓" : folder ? "📁" : "≡", 20, a.accent, true);
-            icon.setGravity(Gravity.CENTER);
-            icon.setBackground(a.shape(Workbench.SURFACE, 0, 7));
-            row.addView(icon, a.dp(36), a.dp(36));
-            TextView name = a.label(p.getFileName().toString(), 15, Workbench.TEXT, false);
+            ImageView icon=new ImageView(a);
+            icon.setImageDrawable(new WorkspaceIcon(folder?"folder":"file",folder?0xff9fc6f6:0xffeca078,a.dp(24)));
+            row.addView(icon,a.dp(32),a.dp(34));
+            LinearLayout copy=a.box(true);
+            a.pad(copy,9,2);
+            row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+            TextView name=a.label(p.getFileName().toString(),15,Workbench.TEXT,false);
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            a.pad(name, 10, 0);
-            row.addView(name, new LinearLayout.LayoutParams(0, a.dp(46), 1));
-            row.addView(a.label(folder ? "›" : "", 18, Workbench.MUTED, true));
-            row.setBackgroundColor(selected.contains(p) ? Workbench.SURFACE : Workbench.BG);
+            copy.addView(name);
+            copy.addView(a.label(metadata.getOrDefault(p,folder?"Folder":"File"),12,Workbench.MUTED,false));
+            row.addView(a.label(selected.contains(p)?"✓":folder?"›":"⋯",18,Workbench.MUTED,true));
+            row.setMinimumHeight(a.dp(51));
+            row.setBackground(a.shape(selected.contains(p)?0xff303d55:Workbench.SURFACE,Workbench.LINE,9));
             return row;
           }
         };
@@ -124,6 +134,7 @@ final class FilePanel {
   void load() {
     int ticket = ++generation;
     final Path at = dir;
+    Map<Path,String> info = new HashMap<>();
     final boolean hidden = a.prefs.getBoolean("hidden", false);
     a.work(
         () -> {
@@ -133,6 +144,14 @@ final class FilePanel {
             for (Path p : stream)
               if (hidden || !p.getFileName().toString().startsWith(".")) result.add(p);
           }
+          for (Path file:result) {
+            try {
+              java.nio.file.attribute.BasicFileAttributes attr=Files.readAttributes(file,java.nio.file.attribute.BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+              String kind=attr.isDirectory()?"Folder":android.text.format.Formatter.formatShortFileSize(a,attr.size());
+              CharSequence modified=android.text.format.DateUtils.getRelativeTimeSpanString(attr.lastModifiedTime().toMillis(),System.currentTimeMillis(),60000);
+              info.put(file,kind+" · "+modified);
+            } catch (IOException vanished) { /* The next listing will reflect removals. */ }
+          }
           result.sort(
               Comparator.comparing((Path p) -> !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
                   .thenComparing(p -> p.getFileName().toString(), String.CASE_INSENSITIVE_ORDER));
@@ -140,6 +159,7 @@ final class FilePanel {
         },
         paths -> {
           if (ticket != generation || a.page != 1) return;
+          metadata=info;
           entries.clear();
           entries.addAll(paths);
           selected.retainAll(paths);

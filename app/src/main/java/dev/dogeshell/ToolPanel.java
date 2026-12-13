@@ -167,7 +167,7 @@ final class ToolPanel {
   }
 
   void section(LinearLayout list, String text) {
-    TextView heading = a.label(text, 16, a.accent, true);
+    TextView heading = a.label(text.toUpperCase(java.util.Locale.ROOT), 12, Workbench.MUTED, true);
     a.pad(heading, 2, 12);
     list.addView(heading);
   }
