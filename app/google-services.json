@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1059203328144",
+    "project_id": "dogeshell-6cd37",
+    "storage_bucket": "dogeshell-6cd37.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1059203328144:android:69eea6c329216bb2ad9015",
+        "android_client_info": {
+          "package_name": "com.termux"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDW0oyTGob4c9r4_SSq--u1e55RQ1imVJM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
