@@ -32,7 +32,7 @@ final class PanelReports {
     if(started!=0 && !token().isEmpty())a.prefs.edit().putLong("reportMs",a.prefs.getLong("reportMs",0)+now-started).apply();
     started=now;
   }
-  void resume(){active=true;started=SystemClock.elapsedRealtime();tick.run();}
+  void resume(){if(a.prefs.getBoolean("detailConsent",false) && !token().isEmpty())preparePush();active=true;started=SystemClock.elapsedRealtime();tick.run();}
   void pause(){account();active=false;started=0;handler.removeCallbacks(tick);}
   private final Runnable tick=new Runnable(){public void run(){
     if(!active)return;
@@ -56,39 +56,106 @@ final class PanelReports {
       return count;
     }catch(RuntimeException unavailable){return -1;}
   }
+  private String status="Waiting for a check-in";
+  void offerConnection(){
+    if(a.prefs.getBoolean("panelOfferSeen",false))return;
+    a.prefs.edit().putBoolean("panelOfferSeen",true).apply();
+    if (!token().isEmpty()) return;
+    new AlertDialog.Builder(a)
+      .setTitle("Share usage reports?")
+      .setMessage(disclosure())
+      .setNegativeButton("Continue without sharing", null)
+      .setPositiveButton("Enable reports", (dialog, which) -> enableReports())
+      .show();
+  }
+  private String disclosure(){
+    return "DogeShell will send the admin at dogeshellpanel.xyz a random installation ID, model, installation date, Android API level, battery and charging status, connection type, theme, foreground time, tool-launch count and recent crash count while the app is open. The server sees your network address. Reports expire after 30 days. Firebase receives a registration request for DogeShell notifications. You can turn sharing off in Style.";
+  }
+  private void enableReports(){
+    android.content.SharedPreferences.Editor edit=a.prefs.edit().putBoolean("detailConsent",true);
+    if(token().isEmpty()){
+      edit.putString("reportToken",UUID.randomUUID().toString()).putLong("reportSince",System.currentTimeMillis());
+      started=SystemClock.elapsedRealtime();
+    }
+    edit.apply();
+    preparePush();
+    send(false);
+    a.render();
+  }
   void settings(LinearLayout parent){
-    a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":"On · Manage reporting",()->{
-      boolean enabled=!token().isEmpty();
-      new AlertDialog.Builder(a).setTitle("Optional usage reports")
-        .setMessage("While DogeShell is open, send a random installation ID, Android API level, theme, foreground time, tool-launch count and recent crash count to dogeshellpanel.xyz. The server sees your network address. Reports expire after 30 days. Receive update and community messages here.")
-        .setNegativeButton("Close",null).setPositiveButton(enabled?"Turn off":"Enable",(d,i)->{
-          if(enabled){send(true);a.prefs.edit().remove("reportToken").remove("reportMs").remove("noticeSeen").remove("toolLaunches").remove("reportSince").apply();}
-          else{a.prefs.edit().putString("reportToken",UUID.randomUUID().toString()).putLong("reportSince",System.currentTimeMillis()).apply();started=SystemClock.elapsedRealtime();send(false);}
-          a.render();
-        }).show();
+    a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":"On · "+status,this::consent);
+  }
+  private String pushToken="";
+  private void preparePush(){
+    String installation=token();
+    if(installation.isEmpty())return;
+    android.app.NotificationManager nm=a.getSystemService(android.app.NotificationManager.class);
+    nm.createNotificationChannel(new android.app.NotificationChannel("doge_updates","DogeShell updates",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+    com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(value->{
+      if(installation.equals(token()) && a.prefs.getBoolean("detailConsent",false)){pushToken=value;if(active && !busy)send(false);}
     });
+  }
+  private void consent(){
+      boolean enabled=!token().isEmpty();
+      boolean detailed=a.prefs.getBoolean("detailConsent",false);
+      AlertDialog.Builder dialog=new AlertDialog.Builder(a).setTitle("Usage reports and notices")
+        .setMessage(disclosure()).setNegativeButton("Close",null);
+      if(enabled){
+        if(detailed)dialog.setNeutralButton("Sync now",(d,i)->send(false));
+        else dialog.setNeutralButton("Enable device details",(d,i)->enableReports());
+        dialog.setPositiveButton("Turn off",(d,i)->{
+          pushToken="";
+          if(detailed)com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken();
+          send(true);
+          a.prefs.edit().remove("detailConsent").remove("reportToken").remove("reportMs")
+            .remove("noticeSeen").remove("toolLaunches").remove("reportSince").apply();
+          a.render();
+        });
+      }else dialog.setPositiveButton("Enable reports",(d,i)->enableReports());
+      dialog.show();
+  }
+  private void addDetails(JSONObject payload) throws Exception {
+    payload.put("model",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL);
+    payload.put("installed",a.getPackageManager().getPackageInfo(a.getPackageName(),0).firstInstallTime);
+    Intent battery=a.registerReceiver(null,new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    if(battery!=null){
+      int level=battery.getIntExtra("level",-1),scale=battery.getIntExtra("scale",-1);
+      if(level>=0 && scale>0)payload.put("battery",Math.round(100f*level/scale));
+      payload.put("plugged",battery.getIntExtra("plugged",0)!=0);
+    }
+    android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
+    android.net.NetworkCapabilities net=cm.getNetworkCapabilities(cm.getActiveNetwork());
+    payload.put("network",net==null?"Unavailable":net.hasTransport(4)?"VPN":net.hasTransport(1)?"Wi-Fi":net.hasTransport(0)?"Cellular":"Other");
+  }
+  private void feedback(String id,String message){
+    handler.post(()->{if(id.equals(token())){status=message;if(active && a.page==3)a.render();}});
   }
   private void send(boolean forget){
     final String id=token();
     if(id.isEmpty()||(!forget&&busy))return;
-    if(!forget)busy=true;
+    if(!forget){busy=true;status="Checking in…";}
     final String theme=a.style.theme()[0];final long seconds=a.prefs.getLong("reportMs",0)/1000;
+    final String push=pushToken;
     long launches=a.prefs.getLong("toolLaunches",0);
     IO.execute(()->{
       HttpsURLConnection c=null;
       try{
         c=(HttpsURLConnection)new URL(API+(forget?"forget":"report")).openConnection();
-        c.setInstanceFollowRedirects(false);c.setConnectTimeout(5000);c.setReadTimeout(5000);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(15000);
         c.setRequestMethod("POST");c.setRequestProperty("Authorization","Bearer "+id);
         c.setRequestProperty("Content-Type","application/json");c.setDoOutput(true);
         JSONObject p=new JSONObject().put("seconds",seconds).put("sdk",android.os.Build.VERSION.SDK_INT).put("theme",theme).put("launches",launches).put("crashes",forget?-1:recentCrashes());
+        if(!forget && a.prefs.getBoolean("detailConsent",false)){addDetails(p);if(!push.isEmpty())p.put("pushToken",push);}
         try(OutputStream out=c.getOutputStream()){out.write(p.toString().getBytes(StandardCharsets.UTF_8));}
-        if(c.getResponseCode()!=200||forget)return;
+        int code=c.getResponseCode();
+        if(forget)return;
+        if(code!=200){feedback(id,"Check-in failed (HTTP "+code+")");return;}
         ByteArrayOutputStream buf=new ByteArrayOutputStream();
         try(InputStream in=c.getInputStream()){byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(buf.size()+n>4096)return;buf.write(b,0,n);}}
         JSONObject notice=new JSONObject(buf.toString("UTF-8")).optJSONObject("notice");
+        feedback(id,"Last check-in "+java.text.DateFormat.getTimeInstance().format(new java.util.Date()));
         if(notice!=null)handler.post(()->display(id,notice));
-      }catch(Exception ignored){/* Retry on the next foreground report. */}
+      }catch(Exception ignored){if(!forget)feedback(id,"Could not reach panel · retry in one minute");}
       finally{if(c!=null)c.disconnect();if(!forget)handler.post(()->busy=false);}
     });
   }

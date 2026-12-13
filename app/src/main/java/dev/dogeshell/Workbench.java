@@ -357,7 +357,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
 
   @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    if (focused) welcomeWhenReady();
+    if (focused && reports != null && !prefs.getBoolean("panelOfferSeen",false)) reports.offerConnection();
+    else if (focused) welcomeWhenReady();
   }
 
   private void welcomeWhenReady() {
