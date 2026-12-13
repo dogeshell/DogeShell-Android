@@ -33,6 +33,30 @@ public final class ShellService extends Service implements TerminalSessionClient
   }
 
   Listener listener;
+  private final ExecutorService inboxWorker=Executors.newSingleThreadExecutor();
+  private final Runnable inboxCheck = new Runnable() {
+    @Override public void run() {
+      if (closed) return;
+      SharedPreferences prefs=getSharedPreferences("ui", MODE_PRIVATE);
+      String token=prefs.getString("reportToken","");
+      boolean appInFront=listener instanceof Workbench && ((Workbench)listener).hasWindowFocus();
+      if (appInFront || !prefs.getBoolean("detailConsent",false) || token.isEmpty()
+          || !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+        main.postDelayed(this,60000);
+        return;
+      }
+      inboxWorker.execute(()->{
+        org.json.JSONObject notice=UpdateNotifications.readInbox(token);
+        main.post(()->{
+          if(closed) return;
+          if(notice!=null && token.equals(prefs.getString("reportToken",""))) {
+            UpdateNotifications.post(ShellService.this, notice.optString("title"),notice.optString("link"),notice.optLong("time"));
+          }
+          main.postDelayed(this,60000);
+        });
+      });
+    }
+  };
   String status = "Opening workspace…", failure;
   boolean ready, installing, closed;
   SiteServer site, vpnSite;
@@ -53,6 +77,7 @@ public final class ShellService extends Service implements TerminalSessionClient
             new NotificationChannel(
                 "work", "Active workspace", NotificationManager.IMPORTANCE_LOW));
     startForeground(4, notification());
+    main.postDelayed(inboxCheck,15000);
     setup();
   }
 
@@ -215,6 +240,8 @@ public final class ShellService extends Service implements TerminalSessionClient
   @Override
   public void onDestroy() {
     closed = true;
+    main.removeCallbacks(inboxCheck);
+    inboxWorker.shutdownNow();
     listener = null;
     for (TerminalSession s : sessions) if (s.getEmulator() != null) s.finishIfRunning();
     if (site != null)

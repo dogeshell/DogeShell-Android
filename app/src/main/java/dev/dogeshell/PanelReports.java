@@ -176,11 +176,12 @@ final class PanelReports {
   private void display(String id,JSONObject notice){
     String link=notice.optString("link");long time=notice.optLong("time");
     if(!active||a.isFinishing()||!a.hasWindowFocus()||!id.equals(token())||time<=a.prefs.getLong("noticeSeen",0))return;
-    if(!link.equals("https://t.me/dogeshell")&&!link.equals("https://github.com/dogeshell/DogeShell-Android/releases/latest"))return;
+    Uri url = UpdateNotifications.destination(link);
+    if(url==null)return;
     if (a.prefs.getBoolean("detailConsent",false) &&
         UpdateNotifications.post(a, notice.optString("title"), link, time)) return;
     a.prefs.edit().putLong("noticeSeen",time).apply();
     new AlertDialog.Builder(a).setTitle("DogeShell notice").setMessage(notice.optString("title")+"\n\n"+link)
-      .setNegativeButton("Dismiss",null).setPositiveButton("Open link",(d,i)->{try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(link)));}catch(android.content.ActivityNotFoundException e){a.toast("No browser available");}}).show();
+      .setNegativeButton("Dismiss",null).setPositiveButton("Open link",(d,i)->{try{a.startActivity(UpdateNotifications.browser(a,url));}catch(android.content.ActivityNotFoundException e){a.toast("No browser available");}}).show();
   }
 }

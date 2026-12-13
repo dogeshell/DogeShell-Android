@@ -30,8 +30,25 @@ import com.termux.R;
 public final class UpdateNotifications extends FirebaseMessagingService {
   static final String CHANNEL = "doge_updates";
   static final int NOTICE_ID = 2801;
-  private static final String RELEASES = "https://github.com/dogeshell/DogeShell-Android/releases/latest";
-  private static final String COMMUNITY = "https://t.me/dogeshell";
+  static Uri destination(String text) {
+    if (text == null || text.length() > 1800 || text.indexOf('\\') >= 0) return null;
+    try {
+      java.net.URI url = new java.net.URI(text);
+      if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getRawUserInfo() != null) return null;
+      return Uri.parse(url.toASCIIString());
+    } catch (java.net.URISyntaxException invalid) { return null; }
+  }
+
+  static Intent browser(Context context, Uri url) {
+    Intent view = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
+    Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/")).addCategory(Intent.CATEGORY_BROWSABLE);
+    android.content.pm.ResolveInfo handler=context.getPackageManager().resolveActivity(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+    if (handler != null && handler.activityInfo != null && !"android".equals(handler.activityInfo.packageName)) {
+      view.setPackage(handler.activityInfo.packageName);
+      if (view.resolveActivity(context.getPackageManager()) == null) view.setPackage(null);
+    }
+    return view;
+  }
 
   static NotificationChannel channel(Context context) {
     NotificationManager manager = context.getSystemService(NotificationManager.class);
@@ -48,17 +65,16 @@ public final class UpdateNotifications extends FirebaseMessagingService {
     NotificationManager manager = context.getSystemService(NotificationManager.class);
     if (!manager.areNotificationsEnabled() || channel(context).getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
 
-    Intent open = new Intent(context, Workbench.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-    PendingIntent launch = PendingIntent.getActivity(context, NOTICE_ID, open, PendingIntent.FLAG_IMMUTABLE);
-    Notification.Builder notification = new Notification.Builder(context, CHANNEL)
+    Uri url=destination(link);
+    Intent open=url==null ? new Intent(context, Workbench.class) : browser(context,url);
+    PendingIntent launch=PendingIntent.getActivity(context,NOTICE_ID,open,PendingIntent.FLAG_IMMUTABLE);
+    Notification.Builder notification=new Notification.Builder(context,CHANNEL)
         .setSmallIcon(R.drawable.doge_icon).setContentTitle("DogeShell update").setContentText(body)
         .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true)
         .setContentIntent(launch).setVisibility(Notification.VISIBILITY_PRIVATE);
-    if (RELEASES.equals(link) || COMMUNITY.equals(link)) {
-      Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
-      PendingIntent action = PendingIntent.getActivity(context, NOTICE_ID, view, PendingIntent.FLAG_IMMUTABLE);
-      notification.addAction(new Notification.Action.Builder(null,
-          RELEASES.equals(link) ? "View release" : "Open Telegram", action).build());
+    if(url!=null){
+      notification.setSubText(url.getHost());
+      notification.addAction(new Notification.Action.Builder(null,"Open link",launch).build());
     }
     try {
       manager.notify(NOTICE_ID, notification.build());
@@ -72,25 +88,15 @@ public final class UpdateNotifications extends FirebaseMessagingService {
   // Android batches background polls. This reads queued notices without recording usage.
   static void scheduleInbox(Context context) {
     JobScheduler jobs = context.getSystemService(JobScheduler.class);
-    if (jobs.getPendingJob(NOTICE_ID) == null) {
+    JobInfo previous=jobs.getPendingJob(NOTICE_ID);
+    if (previous == null || !previous.isPersisted()) {
       jobs.schedule(new JobInfo.Builder(NOTICE_ID, new ComponentName(context, InboxJob.class))
           .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-          .setPeriodic(15 * 60 * 1000L).build());
+          .setPersisted(true).setPeriodic(15 * 60 * 1000L).build());
     }
   }
 
-  public static final class InboxJob extends JobService {
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private Future<?> operation;
-    private int generation;
-
-    @Override public boolean onStartJob(JobParameters params) {
-      SharedPreferences prefs = getSharedPreferences("ui", MODE_PRIVATE);
-      String installation = prefs.getString("reportToken", "");
-      if (installation.isEmpty() || !prefs.getBoolean("detailConsent", false)) return false;
-      int current = ++generation;
-      operation = io.submit(() -> {
+  static JSONObject readInbox(String installation) {
         HttpsURLConnection connection = null;
         JSONObject latest = null;
         try {
@@ -115,7 +121,22 @@ public final class UpdateNotifications extends FirebaseMessagingService {
         } finally {
           if (connection != null) connection.disconnect();
         }
-        final JSONObject notice = latest;
+        return latest;
+  }
+
+  public static final class InboxJob extends JobService {
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Future<?> operation;
+    private int generation;
+
+    @Override public boolean onStartJob(JobParameters params) {
+      SharedPreferences prefs = getSharedPreferences("ui", MODE_PRIVATE);
+      String installation = prefs.getString("reportToken", "");
+      if (installation.isEmpty() || !prefs.getBoolean("detailConsent", false)) return false;
+      int current = ++generation;
+      operation = io.submit(() -> {
+        final JSONObject notice = readInbox(installation);
         main.post(() -> {
           if (current != generation) return;
           if (notice != null && installation.equals(prefs.getString("reportToken", ""))) {
