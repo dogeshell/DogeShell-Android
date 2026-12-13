@@ -48,7 +48,7 @@ final class ViewClient implements TerminalViewClient {
   }
 
   public boolean isTerminalViewSelected() {
-    return a.page == 0 && a.active == session;
+    return (a.floating != null && a.floating.terminal == view) || (a.page == 0 && a.active == session);
   }
 
   public void copyModeChanged(boolean copyMode) {}
