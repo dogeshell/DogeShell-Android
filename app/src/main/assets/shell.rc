@@ -34,13 +34,3 @@ function pkg {
     *) command pkg "$@" ;;
   esac
 }
-
-# Bash emits command boundaries inside the PTY. Keep existing prompt hooks and
-# return the command's status to the next hook, including array-valued hooks.
-PS0=$'\033]133;C\007'${PS0-}
-__doge_prompt_status() {
-  local last_status=$?
-  printf '\033]133;D;%d\007' "$last_status"
-  return "$last_status"
-}
-PROMPT_COMMAND=(__doge_prompt_status "${PROMPT_COMMAND[@]}")
