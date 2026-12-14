@@ -11,6 +11,10 @@ Run Bash in one tab, edit the same project in **Files**, and watch its tests in 
 
 **Release** · v1 · App version 1.3.0 · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
 
+Choose English, हिन्दी, اردو, Русский or 简体中文 on first launch. Change it later in **Style → Language**. Terminal commands, file contents and program output retain their original text.
+
+The **Local HTTP inspector** in Tools displays the most recent 75 requests handled by your local DogeShell website. Edit a path and send GET or HEAD to test it. The history stays in memory and omits query strings, cookies and headers.
+
 ## Inside the workspace
 
 | Area | What you can do |
