@@ -135,6 +135,14 @@ public class CoreTest {
       Files.createSymbolicLink(site.resolve("alias"), moved.resolve("index.html"));
       rejects(() -> Workspace.checked(site, site.resolve("alias")), "editor symlink rejection");
       try (SiteServer server = new SiteServer(site, 0)) {
+        if (server.preview("HEAD", "/missing?private=value") != 404
+            || !server.history().contains("HEAD /missing  →  404")
+            || server.history().contains("private")) throw new AssertionError("local inspector");
+        try {server.preview("GET","//example.com/");throw new AssertionError("external target");}
+        catch (IOException expected) {}
+        server.clearHistory();
+        if (!server.history().isEmpty()) throw new AssertionError("clear history");
+
         String page = request(server, "GET", "/", "localhost:8081");
         check(
             page.startsWith("HTTP/1.1 200") && page.endsWith("hello नमस्ते"),
