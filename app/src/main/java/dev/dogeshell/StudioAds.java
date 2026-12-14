@@ -64,10 +64,10 @@ final class StudioAds {
     }
     if (!initialized) { sync(); return; }
     postponeOffer();
-    new AlertDialog.Builder(a).setTitle("Three hours without ads")
-        .setMessage("Finish one rewarded ad to pause banner and interstitial ads on this device for three hours.")
-        .setNegativeButton("Continue", null)
-        .setPositiveButton("Watch ad", (d, i) -> requestReward()).show();
+    new AlertDialog.Builder(a).setTitle(UiLanguage.text("Three hours without ads"))
+        .setMessage(UiLanguage.text("Finish one rewarded ad to pause banner and interstitial ads on this device for three hours."))
+        .setNegativeButton(UiLanguage.text("Continue"), null)
+        .setPositiveButton(UiLanguage.text("Watch ad"), (d, i) -> requestReward()).show();
   }
 
   private void postponeOffer() {
@@ -125,12 +125,12 @@ final class StudioAds {
         == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED)
       a.card(parent, "Ad privacy choices", "Review or change your advertising consent.", () ->
           UserMessagingPlatform.showPrivacyOptionsForm(a, error -> {
-            if (error != null) a.toast("Privacy settings could not load. Try again later.");
+            if (error != null) a.toast(UiLanguage.text("Privacy settings could not load. Try again later."));
             destroy();
             sync();
           }));
     if (quiet()) {
-      parent.addView(a.label("Ad-free tools until " +
+      parent.addView(a.label(UiLanguage.text("Ad-free tools until ") +
           android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(a.prefs.getLong("adFreeUntil", 0))),
           13, Workbench.MUTED, false));
       return;
@@ -201,7 +201,7 @@ final class StudioAds {
     reward = null;
     if (rewardLoading) return;
     rewardLoading = true;
-    a.toast("Loading rewarded ad…");
+    a.toast(UiLanguage.text("Loading rewarded ad…"));
     RewardedAd.load(a, unit("9494317723", "5224354917"), new AdRequest.Builder().build(),
         new RewardedAdLoadCallback() {
           @Override public void onAdLoaded(RewardedAd loaded) {
@@ -214,7 +214,7 @@ final class StudioAds {
             rewardLoading = false;
             rewardRequested = false;
             if (alive() && resumed) {
-              a.toast("No rewarded ad available. Try again later.");
+              a.toast(UiLanguage.text("No rewarded ad available. Try again later."));
               focusChanged(a.hasWindowFocus());
             }
           }
@@ -239,13 +239,13 @@ final class StudioAds {
         if (alive() && a.page == 2) a.render();
       }
       @Override public void onAdFailedToShowFullScreenContent(AdError error) {
-        fullScreen = false; focusChanged(a.hasWindowFocus()); a.toast("Ad unavailable. Try again later.");
+        fullScreen = false; focusChanged(a.hasWindowFocus()); a.toast(UiLanguage.text("Ad unavailable. Try again later."));
       }
     });
     selected.show(a, item -> {
       a.prefs.edit().putLong("adFreeUntil", System.currentTimeMillis() + REWARD_PERIOD).apply();
       destroy();
-      a.toast("Three ad-free hours started");
+      a.toast(UiLanguage.text("Three ad-free hours started"));
     });
   }
 

@@ -104,7 +104,7 @@ public final class ShellService extends Service implements TerminalSessionClient
             : status;
     return new Notification.Builder(this, "work")
         .setSmallIcon(com.termux.R.drawable.doge_icon)
-        .setContentTitle("DogeShell workspace")
+        .setContentTitle(UiLanguage.text("DogeShell workspace"))
         .setContentText(detail)
         .setContentIntent(open)
         .setOngoing(true)

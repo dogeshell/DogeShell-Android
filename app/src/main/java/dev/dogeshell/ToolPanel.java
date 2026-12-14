@@ -46,6 +46,7 @@ final class ToolPanel {
         () -> new LabPanel(a).groups(a.files.dir, false));
     a.card(l, "APK Studio", "Import an APK, edit its resources and install your signed build", a.studio::show);
     section(l, "Hosting and connections");
+    a.card(l, "Local HTTP inspector", "Inspect requests to your local website", () -> LocalInspector.open(a));
     SiteServer site = a.service.site;
     if (site == null)
       a.card(
@@ -63,7 +64,7 @@ final class ToolPanel {
               a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(site.url())));
             } catch (ActivityNotFoundException e) {
               a.copy(site.url());
-              a.toast("URL copied");
+              a.toast(UiLanguage.text("URL copied"));
             }
           });
       LinearLayout row = a.box(false);
@@ -73,7 +74,7 @@ final class ToolPanel {
           "Copy URL",
           () -> {
             a.copy(site.url());
-            a.toast("URL copied");
+            a.toast(UiLanguage.text("URL copied"));
           });
       a.action(row, "Stop server", () -> stopSite(site));
     }
@@ -105,7 +106,7 @@ final class ToolPanel {
           () -> {
             if (!quick.url.isEmpty()) {
               a.copy(quick.url);
-              a.toast("Public URL copied");
+              a.toast(UiLanguage.text("Public URL copied"));
             } else a.toast(quick.status);
           });
       LinearLayout controls = a.box(false);
@@ -167,7 +168,7 @@ final class ToolPanel {
   }
 
   void section(LinearLayout list, String text) {
-    TextView heading = a.label(text.toUpperCase(java.util.Locale.ROOT), 12, Workbench.MUTED, true);
+    TextView heading = a.label(UiLanguage.text(text).toUpperCase(java.util.Locale.ROOT), 12, Workbench.MUTED, true);
     a.pad(heading, 2, 12);
     list.addView(heading);
   }
@@ -193,13 +194,13 @@ final class ToolPanel {
             ? "8080"
             : String.valueOf(java.net.URI.create(a.service.site.url()).getPort());
     a.input(
-        "Local HTTP port",
+        UiLanguage.text("Local HTTP port"),
         port,
         s -> {
           try {
             int n = port(s.trim());
             a.confirm(
-                "Share port " + n + " publicly?",
+                UiLanguage.text("Share port ") + n + " publicly?",
                 "Anyone with the temporary URL can access this HTTP service. The tunnel runs in the"
                     + " workspace until stopped. A reconnect can issue a different URL.",
                 () -> quick.start(n));
@@ -211,19 +212,19 @@ final class ToolPanel {
 
   void newProject() {
     new AlertDialog.Builder(a)
-        .setTitle("Project template")
+        .setTitle(UiLanguage.text("Project template"))
         .setItems(
             Projects.TYPES,
             (d, kind) ->
                 a.input(
-                    "Project folder",
+                    UiLanguage.text("Project folder"),
                     Projects.FOLDERS[kind],
                     name ->
                         a.work(
                             () -> Projects.create(a.home, name, kind),
                             p -> {
                               a.files.enter(p);
-                              a.toast("Project created");
+                              a.toast(UiLanguage.text("Project created"));
                             })))
         .show();
   }
@@ -241,11 +242,11 @@ final class ToolPanel {
     EditText folder =
         field(l, "Folder relative to home", a.home.relativize(a.files.dir).toString(), false);
     new AlertDialog.Builder(a)
-        .setTitle("Run project tests")
+        .setTitle(UiLanguage.text("Run project tests"))
         .setView(l)
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
         .setPositiveButton(
-            "Review",
+            UiLanguage.text("Review"),
             (d, w) -> {
               try {
                 Path path = Workspace.below(a.home, folder.getText().toString().trim());
@@ -253,7 +254,7 @@ final class ToolPanel {
                 if (!Files.isDirectory(path)) throw new IOException("Folder does not exist");
                 boolean python = type.getSelectedItemPosition() == 0;
                 a.confirm(
-                    "Run tests in " + a.files.display(path) + "?",
+                    UiLanguage.text("Run tests in ") + a.files.display(path) + "?",
                     python ? "python -m unittest discover -v" : "node --test",
                     () -> {
                       if (python) execute("python", path, "-m", "unittest", "discover", "-v");
@@ -267,7 +268,7 @@ final class ToolPanel {
   }
 
   EditText field(LinearLayout l, String label, String value, boolean number) {
-    TextView title = a.label(label, 13, Workbench.MUTED, false);
+    TextView title = a.label(UiLanguage.text(label), 13, Workbench.MUTED, false);
     l.addView(title);
     EditText e = new EditText(a);
     e.setSingleLine(true);
@@ -287,17 +288,17 @@ final class ToolPanel {
         port = field(l, "Phone port", a.prefs.getString("sitePort", "8080"), true);
     l.addView(
         a.label(
-            "Only this phone can open the preview. Other apps on the phone can read files served"
-                + " from this folder.",
+            UiLanguage.text("Only this phone can open the preview. Other apps on the phone can read files served"
+                + " from this folder."),
             13,
             Workbench.MUTED,
             false));
     AlertDialog dlg =
         new AlertDialog.Builder(a)
-            .setTitle("Start local website")
+            .setTitle(UiLanguage.text("Start local website"))
             .setView(l)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Start", null)
+            .setNegativeButton(UiLanguage.text("Cancel"), null)
+            .setPositiveButton(UiLanguage.text("Start"), null)
             .create();
     dlg.setOnShowListener(
         d ->
@@ -391,13 +392,13 @@ final class ToolPanel {
 
   void catalog() {
     String[] options = new String[packages.length + 1];
-    options[0] = "Refresh package index";
+    options[0] = UiLanguage.text("Refresh package index");
     for (int i = 0; i < packages.length; i++) {
       String[] p = packages[i];
       options[i + 1] = p[0] + (installed(p[2]) ? "  ·  installed" : "");
     }
     new AlertDialog.Builder(a)
-        .setTitle("Package catalog")
+        .setTitle(UiLanguage.text("Package catalog"))
         .setItems(
             options,
             (d, i) -> {
@@ -413,7 +414,7 @@ final class ToolPanel {
 
   void install(String[] pkg) {
     a.confirm(
-        "Install or update " + pkg[0] + "?",
+        UiLanguage.text("Install or update ") + pkg[0] + "?",
         pkg[3]
             + ". The package manager will contact the configured repositories and display the"
             + " transaction in a new tab.",
@@ -430,7 +431,7 @@ final class ToolPanel {
         install(p);
         return;
       }
-    a.error("Interpreter unavailable: " + name);
+    a.error(UiLanguage.text("Interpreter unavailable: ") + name);
   }
 
   void tunnel() {
@@ -471,10 +472,10 @@ final class ToolPanel {
         target = field(l, "Destination port on loopback", "8080", true);
     AlertDialog dlg =
         new AlertDialog.Builder(a)
-            .setTitle("SSH port forwarding")
+            .setTitle(UiLanguage.text("SSH port forwarding"))
             .setView(scroll)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Review", null)
+            .setNegativeButton(UiLanguage.text("Cancel"), null)
+            .setPositiveButton(UiLanguage.text("Review"), null)
             .create();
     dlg.setOnShowListener(
         d ->
@@ -494,7 +495,7 @@ final class ToolPanel {
                             spec = "127.0.0.1:" + lp + ":127.0.0.1:" + tp;
                         dlg.dismiss();
                         a.confirm(
-                            "Open SSH tunnel?",
+                            UiLanguage.text("Open SSH tunnel?"),
                             "ssh -N "
                                 + type
                                 + " "

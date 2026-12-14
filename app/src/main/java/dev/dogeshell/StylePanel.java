@@ -62,14 +62,15 @@ final class StylePanel {
         theme()[0],
         () ->
             new AlertDialog.Builder(a)
-                .setTitle("Theme")
+                .setTitle(UiLanguage.text("Theme"))
                 .setItems(
-                    new String[] {"Graphite", "Matrix", "Neon", "OLED", "Paper"},
+                    UiLanguage.choices(new String[] {"Graphite", "Matrix", "Neon", "OLED", "Paper"}),
                     (d, i) -> {
                       a.prefs.edit().putInt("theme", i).remove("bg").remove("fg").apply();
                       a.render();
                     })
                 .show());
+    a.card(l, "Language", UiLanguage.NAMES[java.util.Arrays.asList(UiLanguage.TAGS).indexOf(UiLanguage.tag(a))], () -> UiLanguage.choose(a, false));
     a.reports.settings(l);
     a.card(l, "Terminal colors", "Choose foreground and background colors", this::colors);
     a.card(
@@ -83,9 +84,9 @@ final class StylePanel {
         a.prefs.getString("prompt", "handle"),
         () ->
             new AlertDialog.Builder(a)
-                .setTitle("Prompt format")
+                .setTitle(UiLanguage.text("Prompt format"))
                 .setItems(
-                    new String[] {"Handle + directory", "Full working path", "Minimal $"},
+                    UiLanguage.choices(new String[] {"Handle + directory", "Full working path", "Minimal $"}),
                     (d, i) -> {
                       a.prefs
                           .edit()
@@ -109,15 +110,15 @@ final class StylePanel {
         "External keyboard and touch gestures",
         () ->
             new AlertDialog.Builder(a)
-                .setTitle("Terminal controls")
+                .setTitle(UiLanguage.text("Terminal controls"))
                 .setMessage(
-                    "Ctrl + Shift + T    New shell\n"
+                    UiLanguage.text("Ctrl + Shift + T    New shell\n"
                         + "Ctrl + Shift + D    Split panes\n"
                         + "Ctrl + Shift + F    Files\n"
                         + "Ctrl + Shift + V    Paste\n\n"
                         + "Pinch to resize text. Long-press text to select it. Long-press a tab to"
-                        + " rename or close it. Tap a pane to direct the keyboard there.")
-                .setPositiveButton("Close", null)
+                        + " rename or close it. Tap a pane to direct the keyboard there."))
+                .setPositiveButton(UiLanguage.text("Close"), null)
                 .show());
     a.card(
         l,
@@ -125,7 +126,7 @@ final class StylePanel {
         "Stop shells and local hosting",
         () ->
             a.confirm(
-                "End workspace?",
+                UiLanguage.text("End workspace?"),
                 "All active terminal sessions and the local website will stop.",
                 () -> {
                   a.service.forgetNetworkJobs();
@@ -222,7 +223,7 @@ final class StylePanel {
     a.pad(l, 20, 8);
     l.addView(
         a.label(
-            "Enter keys in display order, separated by spaces. Available keys",
+            UiLanguage.text("Enter keys in display order, separated by spaces. Available keys"),
             13,
             Workbench.MUTED,
             false));
@@ -246,10 +247,10 @@ final class StylePanel {
     scroll.addView(content);
     AlertDialog dlg =
         new AlertDialog.Builder(a)
-            .setTitle(title)
+            .setTitle(UiLanguage.text(title))
             .setView(scroll)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", null)
+            .setNegativeButton(UiLanguage.text("Cancel"), null)
+            .setPositiveButton(UiLanguage.text("Save"), null)
             .create();
     dlg.setOnShowListener(
         d ->

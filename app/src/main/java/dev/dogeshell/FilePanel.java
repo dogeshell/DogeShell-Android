@@ -44,7 +44,7 @@ final class FilePanel {
     }
     EditText search = new EditText(a);
     search.setSingleLine(true);
-    search.setHint("Search this folder");
+    search.setHint(UiLanguage.text("Search this folder"));
     search.setText(query);
     search.setTextSize(15);
     a.pad(search, 14, 3);
@@ -124,7 +124,7 @@ final class FilePanel {
           select(filtered.get(i));
           return true;
         });
-    TextView empty = a.label("No matching files", 14, Workbench.MUTED, false);
+    TextView empty = a.label(UiLanguage.text("No matching files"), 14, Workbench.MUTED, false);
     empty.setGravity(Gravity.CENTER);
     a.body.addView(empty, -1, a.dp(48));
     list.setEmptyView(empty);
@@ -286,7 +286,7 @@ final class FilePanel {
     selected.clear();
     filter();
     bar();
-    a.toast("Choose a destination folder and tap Paste");
+    a.toast(UiLanguage.text("Choose a destination folder and tap Paste"));
   }
 
   void paste() {
@@ -335,7 +335,7 @@ final class FilePanel {
   void delete() {
     final List<Path> items = new ArrayList<>(selected);
     a.confirm(
-        "Delete " + items.size() + " item(s)?",
+        UiLanguage.text("Delete ") + items.size() + " item(s)?",
         "Selected files and folder contents will be permanently removed.",
         () ->
             a.work(
@@ -358,7 +358,7 @@ final class FilePanel {
   void rename() {
     Path p = selected.iterator().next();
     a.input(
-        "Rename",
+        UiLanguage.text("Rename"),
         p.getFileName().toString(),
         name ->
             a.work(
@@ -380,9 +380,9 @@ final class FilePanel {
   void create() {
     Path parent = dir;
     new AlertDialog.Builder(a)
-        .setTitle("Create in " + display(dir))
+        .setTitle(UiLanguage.text("Create in ") + display(dir))
         .setItems(
-            new String[] {"Text file", "Folder"},
+            UiLanguage.choices(new String[] {"Text file", "Folder"}),
             (d, i) ->
                 a.input(
                     i == 0 ? "File name" : "Folder name",
@@ -430,7 +430,7 @@ final class FilePanel {
     new AlertDialog.Builder(a)
         .setTitle(p.getFileName().toString())
         .setItems(
-            options.toArray(new String[0]),
+            UiLanguage.choices(options.toArray(new String[0])),
             (d, i) -> {
               if (i == 0) edit(p);
               else if (i == 1) {
@@ -445,7 +445,7 @@ final class FilePanel {
                 a.studio.chooseReplacement(p);
               else
                 a.confirm(
-                    "Run this script?",
+                    UiLanguage.text("Run this script?"),
                     display(p) + " will run with " + runner + " and can modify your workspace.",
                     () -> a.tools.execute(runner, p.getParent(), p.toString()));
             })
@@ -455,20 +455,20 @@ final class FilePanel {
   void archive() {
     Path parent = dir;
     List<Path> sources = new ArrayList<>(selected);
-    a.input("New ZIP archive", "archive.zip", name -> a.work(() -> {
+    a.input(UiLanguage.text("New ZIP archive"), "archive.zip", name -> a.work(() -> {
       if (name.trim().isEmpty()) throw new IOException("Enter an archive name");
       Path target = Workspace.child(parent, name.toLowerCase(Locale.ROOT).endsWith(".zip") ? name : name + ".zip");
       ZipFiles.create(a.home, sources, target);
       return target;
     }, target -> {
-      a.toast("Created " + target.getFileName());
+      a.toast(UiLanguage.text("Created ") + target.getFileName());
       if (a.page == 1 && dir.equals(parent)) { selected.clear(); load(); }
     }));
   }
 
   void extract(Path zip) {
     String name = zip.getFileName().toString();
-    a.input("Extract into new folder", name.length() > 4 ? name.substring(0, name.length()-4) : "extracted",
+    a.input(UiLanguage.text("Extract into new folder"), name.length() > 4 ? name.substring(0, name.length()-4) : "extracted",
         folder -> a.work(() -> {
           Path target = Workspace.child(zip.getParent(), folder);
           ZipFiles.extract(a.home, zip, target);
@@ -530,8 +530,8 @@ final class FilePanel {
               new AlertDialog.Builder(a)
                   .setTitle(p.getFileName().toString())
                   .setView(text)
-                  .setNegativeButton("Cancel", null)
-                  .setPositiveButton("Save", null)
+                  .setNegativeButton(UiLanguage.text("Cancel"), null)
+                  .setPositiveButton(UiLanguage.text("Save"), null)
                   .create();
           dlg.setCanceledOnTouchOutside(false);
           dlg.setOnShowListener(
@@ -542,7 +542,7 @@ final class FilePanel {
                       if (text.getText().toString().equals(original)) dlg.dismiss();
                       else
                         a.confirm(
-                            "Discard edits?",
+                            UiLanguage.text("Discard edits?"),
                             "Your changes to this file will be lost.",
                             dlg::dismiss);
                     };
@@ -565,7 +565,7 @@ final class FilePanel {
                               },
                               ok -> {
                                 dlg.dismiss();
-                                a.toast("Saved");
+                                a.toast(UiLanguage.text("Saved"));
                                 if (a.page == 1) load();
                               });
                         });
@@ -589,7 +589,7 @@ final class FilePanel {
             return true;
           },
           ok -> {
-            a.toast("Exported");
+            a.toast(UiLanguage.text("Exported"));
             Path project = a.studio.current();
             if (project != null && file.getParent().equals(project.resolve("outputs"))
                 && file.toString().endsWith(".apk")) a.ads.finishedExport();
@@ -620,7 +620,7 @@ final class FilePanel {
           return true;
         },
         ok -> {
-          a.toast("Imported");
+          a.toast(UiLanguage.text("Imported"));
           if (a.page == 1) load();
         });
   }

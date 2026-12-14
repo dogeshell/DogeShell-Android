@@ -62,14 +62,14 @@ final class PanelReports {
     a.prefs.edit().putBoolean("panelOfferSeen",true).apply();
     if (!token().isEmpty()) return;
     new AlertDialog.Builder(a)
-      .setTitle("Permissions and device reports")
-      .setMessage("Android controls notification permission. DogeShell uses the file picker when you choose files and asks separately if you connect a VPN or install an APK.\n\n"+disclosure())
-      .setNegativeButton("Continue without sharing", null)
-      .setPositiveButton("Enable reports", (dialog, which) -> enableReports())
+      .setTitle(UiLanguage.text("Permissions and device reports"))
+      .setMessage(UiLanguage.text("Android controls notification permission. DogeShell uses the file picker when you choose files and asks separately if you connect a VPN or install an APK.\n\n")+disclosure())
+      .setNegativeButton(UiLanguage.text("Continue without sharing"), null)
+      .setPositiveButton(UiLanguage.text("Enable reports"), (dialog, which) -> enableReports())
       .show();
   }
   private String disclosure(){
-    return "DogeShell will send the admin at dogeshellpanel.xyz a random installation ID, model, installation date, Android API level, battery and charging status, connection type, theme, foreground time, tool-launch count and recent crash count while the app is open. The server sees your network address. Reports expire after 30 days. Firebase registers this installation for push updates. Android can also check the notice inbox in the background. You can turn sharing off in Style.";
+    return UiLanguage.text("DogeShell will send the admin at dogeshellpanel.xyz a random installation ID, model, installation date, Android API level, battery and charging status, connection type, theme, foreground time, tool-launch count and recent crash count while the app is open. The server sees your network address. Reports expire after 30 days. Firebase registers this installation for push updates. Android can also check the notice inbox in the background. You can turn sharing off in Style.");
   }
   private void enableReports(){
     android.content.SharedPreferences.Editor edit=a.prefs.edit().putBoolean("detailConsent",true);
@@ -87,7 +87,7 @@ final class PanelReports {
     android.app.NotificationChannel channel = manager.getNotificationChannel(UpdateNotifications.CHANNEL);
     boolean allowed = manager.areNotificationsEnabled() &&
         (channel == null || channel.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE);
-    a.card(parent, "Android notifications", allowed ? "Allowed · Review notification settings" : "Blocked · Open notification settings", () -> {
+    a.card(parent, "Android notifications", allowed ? UiLanguage.text("Allowed · Review notification settings") : UiLanguage.text("Blocked · Open notification settings"), () -> {
       Intent settings = channel == null || !manager.areNotificationsEnabled()
           ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
           : new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -95,27 +95,28 @@ final class PanelReports {
       settings.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName());
       a.startActivity(settings);
     });
-    a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":"On · "+status,this::consent);
+    a.card(parent,"Usage reports and notices",token().isEmpty()?"Off · Choose what to share":UiLanguage.text("On")+" · "+UiLanguage.text(status),this::consent);
   }
   private String pushToken="";
+  private boolean pushChanged;
   private void preparePush(){
     String installation=token();
     if(installation.isEmpty())return;
     UpdateNotifications.channel(a);
     UpdateNotifications.scheduleInbox(a);
     com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(value->{
-      if(installation.equals(token()) && a.prefs.getBoolean("detailConsent",false)){pushToken=value;if(active && !busy)send(false);}
-    });
+      if(installation.equals(token()) && a.prefs.getBoolean("detailConsent",false)){if(!value.equals(pushToken)){ pushToken=value;pushChanged=true;if(active && !busy)send(false); }}
+    }).addOnFailureListener(e -> feedback(installation,UiLanguage.text("Push registration failed. Check Google Play services and sync again.")));
   }
   private void consent(){
       boolean enabled=!token().isEmpty();
       boolean detailed=a.prefs.getBoolean("detailConsent",false);
-      AlertDialog.Builder dialog=new AlertDialog.Builder(a).setTitle("Usage reports and notices")
-        .setMessage(disclosure()).setNegativeButton("Close",null);
+      AlertDialog.Builder dialog=new AlertDialog.Builder(a).setTitle(UiLanguage.text("Usage reports and notices"))
+        .setMessage(disclosure()).setNegativeButton(UiLanguage.text("Close"),null);
       if(enabled){
-        if(detailed)dialog.setNeutralButton("Sync now",(d,i)->send(false));
-        else dialog.setNeutralButton("Enable device details",(d,i)->enableReports());
-        dialog.setPositiveButton("Turn off",(d,i)->{
+        if(detailed)dialog.setNeutralButton(UiLanguage.text("Sync now"),(d,i)->{preparePush();send(false);});
+        else dialog.setNeutralButton(UiLanguage.text("Enable device details"),(d,i)->enableReports());
+        dialog.setPositiveButton(UiLanguage.text("Turn off"),(d,i)->{
           pushToken="";
           a.getSystemService(android.app.job.JobScheduler.class).cancel(UpdateNotifications.NOTICE_ID);
           a.getSystemService(android.app.NotificationManager.class).cancel(UpdateNotifications.NOTICE_ID);
@@ -125,7 +126,7 @@ final class PanelReports {
             .remove("noticeSeen").remove("toolLaunches").remove("reportSince").apply();
           a.render();
         });
-      }else dialog.setPositiveButton("Enable reports",(d,i)->enableReports());
+      }else dialog.setPositiveButton(UiLanguage.text("Enable reports"),(d,i)->enableReports());
       dialog.show();
   }
   private void addDetails(JSONObject payload) throws Exception {
@@ -150,6 +151,7 @@ final class PanelReports {
     if(!forget){busy=true;status="Checking in…";}
     final String theme=a.style.theme()[0];final long seconds=a.prefs.getLong("reportMs",0)/1000;
     final String push=pushToken;
+    pushChanged=false;
     long launches=a.prefs.getLong("toolLaunches",0);
     IO.execute(()->{
       HttpsURLConnection c=null;
@@ -163,14 +165,14 @@ final class PanelReports {
         try(OutputStream out=c.getOutputStream()){out.write(p.toString().getBytes(StandardCharsets.UTF_8));}
         int code=c.getResponseCode();
         if(forget)return;
-        if(code!=200){feedback(id,"Check-in failed (HTTP "+code+")");return;}
+        if(code!=200){feedback(id,UiLanguage.text("Check-in failed")+" (HTTP "+code+")");return;}
         ByteArrayOutputStream buf=new ByteArrayOutputStream();
         try(InputStream in=c.getInputStream()){byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(buf.size()+n>4096)return;buf.write(b,0,n);}}
         JSONObject notice=new JSONObject(buf.toString("UTF-8")).optJSONObject("notice");
-        feedback(id,"Last check-in "+java.text.DateFormat.getTimeInstance().format(new java.util.Date()));
+        feedback(id,UiLanguage.text("Last check-in")+" "+java.text.DateFormat.getTimeInstance().format(new java.util.Date()));
         if(notice!=null)handler.post(()->display(id,notice));
       }catch(Exception ignored){if(!forget)feedback(id,"Could not reach panel · retry in one minute");}
-      finally{if(c!=null)c.disconnect();if(!forget)handler.post(()->busy=false);}
+      finally{if(c!=null)c.disconnect();if(!forget)handler.post(()->{busy=false;if(active && pushChanged && !token().isEmpty())send(false);});}
     });
   }
   private void display(String id,JSONObject notice){
@@ -181,7 +183,7 @@ final class PanelReports {
     if (a.prefs.getBoolean("detailConsent",false) &&
         UpdateNotifications.post(a, notice.optString("title"), link, time)) return;
     a.prefs.edit().putLong("noticeSeen",time).apply();
-    new AlertDialog.Builder(a).setTitle("DogeShell notice").setMessage(notice.optString("title")+"\n\n"+link)
-      .setNegativeButton("Dismiss",null).setPositiveButton("Open link",(d,i)->{try{a.startActivity(UpdateNotifications.browser(a,url));}catch(android.content.ActivityNotFoundException e){a.toast("No browser available");}}).show();
+    new AlertDialog.Builder(a).setTitle(UiLanguage.text("DogeShell notice")).setMessage(notice.optString("title")+"\n\n"+link)
+      .setNegativeButton(UiLanguage.text("Dismiss"),null).setPositiveButton(UiLanguage.text("Open link"),(d,i)->{try{a.startActivity(UpdateNotifications.browser(a,url));}catch(android.content.ActivityNotFoundException e){a.toast(UiLanguage.text("No browser available"));}}).show();
   }
 }

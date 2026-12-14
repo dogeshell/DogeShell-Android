@@ -65,7 +65,7 @@ final class DeviceFiles {
         String[] item = rows.get(index);
         if (Document.MIME_TYPE_DIR.equals(item[2])) browse(tree,item[0],item[1],refresh);
         else actions(DocumentsContract.buildDocumentUriUsingTree(tree,item[0]),item[1],item[2],refresh);
-      }).setPositiveButton("New folder", (d,i) -> a.input("Folder name","New folder",name ->
+      }).setPositiveButton(UiLanguage.text("New folder"), (d,i) -> a.input(UiLanguage.text("Folder name"),"New folder",name ->
           a.work(() -> {
             if (name.trim().isEmpty()) throw new IOException("Enter a folder name");
             Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree,id);
@@ -73,27 +73,27 @@ final class DeviceFiles {
               throw new IOException("Folder was not created");
             return true;
           }, ok -> refresh.run())))
-        .setNeutralButton("Up / choose folder",(d,i)->up.run()).setNegativeButton("Close",null).show();
+        .setNeutralButton(UiLanguage.text("Up / choose folder"),(d,i)->up.run()).setNegativeButton(UiLanguage.text("Close"),null).show();
     });
   }
 
   void actions(Uri uri, String name, String mime, Runnable refresh) {
-    new AlertDialog.Builder(a).setTitle(name).setItems(new String[]{"Open with","Copy to workspace","Rename","Delete"},
+    new AlertDialog.Builder(a).setTitle(name).setItems(UiLanguage.choices(new String[]{"Open with","Copy to workspace","Rename","Delete"}),
         (dialog,i)->{
           if (i==0) {
             Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             try { a.startActivity(Intent.createChooser(view,"Open file")); }
-            catch (android.content.ActivityNotFoundException e) { a.error("No app can open this file"); }
+            catch (android.content.ActivityNotFoundException e) { a.error(UiLanguage.text("No app can open this file")); }
           } else if (i==1) { a.files.importDir=a.files.dir; a.files.result(71,uri); }
-          else if (i==2) a.input("Rename device file",name,next->a.work(()->{
+          else if (i==2) a.input(UiLanguage.text("Rename device file"),name,next->a.work(()->{
             if (next.trim().isEmpty() || DocumentsContract.renameDocument(a.getContentResolver(),uri,next)==null)
               throw new IOException("Rename failed");
             return true;
           },ok->refresh.run()));
-          else a.confirm("Delete device file?",name,()->a.work(()->{
+          else a.confirm(UiLanguage.text("Delete device file?"),name,()->a.work(()->{
             if (!DocumentsContract.deleteDocument(a.getContentResolver(),uri)) throw new IOException("Delete failed");
             return true;
           },ok->refresh.run()));
-        }).setNegativeButton("Back",(d,i)->refresh.run()).show();
+        }).setNegativeButton(UiLanguage.text("Back"),(d,i)->refresh.run()).show();
   }
 }

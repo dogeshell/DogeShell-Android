@@ -67,11 +67,11 @@ public final class Workbench extends Activity implements ShellService.Listener {
   void toggleFloating() {
     if (floating != null) { closeFloating(); return; }
     if (!android.provider.Settings.canDrawOverlays(this)) {
-      confirm("Float the current terminal?", "Allow DogeShell to display a movable terminal above other apps. Close the window with × at any time.", () -> {
+      confirm(UiLanguage.text("Float the current terminal?"), "Allow DogeShell to display a movable terminal above other apps. Close the window with × at any time.", () -> {
         try {
           startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
               android.net.Uri.parse("package:" + getPackageName())), OVERLAY_ACCESS);
-        } catch (ActivityNotFoundException e) { error("Android overlay settings are unavailable on this device."); }
+        } catch (ActivityNotFoundException e) { error(UiLanguage.text("Android overlay settings are unavailable on this device.")); }
       });
       return;
     }
@@ -83,7 +83,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       moveTaskToBack(true);
     } catch (RuntimeException unavailable) {
       closeFloating();
-      error("Android could not display the floating terminal. Check display-over-apps access.");
+      error(UiLanguage.text("Android could not display the floating terminal. Check display-over-apps access."));
     }
   }
   void restoreFloating() {
@@ -104,11 +104,11 @@ public final class Workbench extends Activity implements ShellService.Listener {
     String[] names = {"Close tab","Minimize","Maximize"};
     for (int i=0; i<names.length; i++) {
       final int action=i;
-      Button choice=button(icons[i]+"\n"+names[i],()->{
+      Button choice=button(icons[i]+"\n"+UiLanguage.text(names[i]),()->{
         menu.dismiss();
         if (action==0 && active!=null) {
           TerminalSession selected=active;
-          confirm("Close "+selected.mSessionName+"?", "The process in this tab will end.", () -> service.closeTab(selected));
+          confirm(UiLanguage.text("Close ")+selected.mSessionName+"?", "The process in this tab will end.", () -> service.closeTab(selected));
         } else if (action==1) moveTaskToBack(true);
         else if (action==2) {
           prefs.edit().putBoolean("focusMode",true).apply();
@@ -139,6 +139,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
 
+  @Override protected void attachBaseContext(Context base) {
+    super.attachBaseContext(UiLanguage.localized(base));
+  }
+
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
@@ -166,6 +170,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     startForegroundService(i);
     bound = bindService(i, connection, BIND_AUTO_CREATE);
     render();
+    if (!prefs.contains("language")) UiLanguage.choose(this, true);
   }
 
   @Override
@@ -231,7 +236,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     super.onActivityResult(request, result, data);
     if (request == OVERLAY_ACCESS) {
       if (android.provider.Settings.canDrawOverlays(this) && floating == null) toggleFloating();
-      else toast("Floating terminal needs display-over-apps access");
+      else toast(UiLanguage.text("Floating terminal needs display-over-apps access"));
       return;
     }
     if (request >= 81 && request <= 83) {
@@ -286,10 +291,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
   public void clip(String text) {
     if (!hasWindowFocus()) return;
     new AlertDialog.Builder(this)
-        .setTitle("Copy terminal text?")
+        .setTitle(UiLanguage.text("Copy terminal text?"))
         .setMessage(text.length() > 200 ? text.substring(0, 200) + "…" : text)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Copy", (d, w) -> copy(text))
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
+        .setPositiveButton(UiLanguage.text("Copy"), (d, w) -> copy(text))
         .show();
   }
 
@@ -340,7 +345,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
 
   Button button(String text, Runnable click) {
     Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
-    b.setText(text);
+    b.setText(UiLanguage.text(text));
     b.setAllCaps(false);
     b.setTextSize(13);
     b.setTextColor(TEXT);
@@ -392,9 +397,9 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   void title(LinearLayout l, String title, String sub) {
-    TextView h = label(title, 26, TEXT, false);
+    TextView h = label(UiLanguage.text(title), 26, TEXT, false);
     l.addView(h);
-    TextView t = label(sub, 13, MUTED, false);
+    TextView t = label(UiLanguage.text(sub), 13, MUTED, false);
     pad(t, 0, 6);
     l.addView(t);
   }
@@ -415,8 +420,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
     LinearLayout copy=box(true);
     pad(copy,11,0);
     card.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
-    copy.addView(label(title, 16, TEXT, false));
-    TextView small = label(detail, 13, MUTED, false);
+    copy.addView(label(UiLanguage.text(title), 16, TEXT, false));
+    TextView small = label(UiLanguage.text(detail), 13, MUTED, false);
     small.setPadding(0, dp(3), 0, 0);
     copy.addView(small);
     card.addView(label("›",20,MUTED,false));
@@ -426,15 +431,15 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   void toast(String s) {
-    Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    Toast.makeText(this, UiLanguage.text(s), Toast.LENGTH_SHORT).show();
   }
 
   void error(String s) {
     if (!isDestroyed() && !isFinishing())
       new AlertDialog.Builder(this)
-          .setTitle("Couldn’t finish")
-          .setMessage(s)
-          .setPositiveButton("Close", null)
+          .setTitle(UiLanguage.text("Couldn’t finish"))
+          .setMessage(UiLanguage.text(s))
+          .setPositiveButton(UiLanguage.text("Close"), null)
           .show();
   }
 
@@ -459,19 +464,20 @@ public final class Workbench extends Activity implements ShellService.Listener {
       startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/dogeshell")));
     } catch (ActivityNotFoundException missingBrowser) {
       copy("https://t.me/dogeshell");
-      toast("Channel link copied");
+      toast(UiLanguage.text("Channel link copied"));
     }
   }
 
   @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
+    if (prefs == null || !prefs.contains("language")) return;
     if (ads != null) ads.focusChanged(focused);
     if (focused && reports != null && !prefs.getBoolean("panelOfferSeen",false)) reports.offerConnection();
     else if (focused) welcomeWhenReady();
   }
 
   private void welcomeWhenReady() {
-    if (onboardingStarted || service == null || !service.ready || !hasWindowFocus()
+    if (!prefs.contains("language") || onboardingStarted || service == null || !service.ready || !hasWindowFocus()
         || isFinishing() || isDestroyed()) return;
     onboardingStarted = true;
     if (prefs.getBoolean("channelInviteSeen", false)) {
@@ -479,10 +485,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
       return;
     }
     AlertDialog dialog = new AlertDialog.Builder(this)
-        .setTitle("Join DogeShell")
-        .setMessage("Get release announcements and Android coding tutorials on our Telegram channel.")
-        .setPositiveButton("Join on Telegram", (d, n) -> openChannel())
-        .setNegativeButton("Later", null).create();
+        .setTitle(UiLanguage.text("Join DogeShell"))
+        .setMessage(UiLanguage.text("Get release announcements and Android coding tutorials on our Telegram channel."))
+        .setPositiveButton(UiLanguage.text("Join on Telegram"), (d, n) -> openChannel())
+        .setNegativeButton(UiLanguage.text("Later"), null).create();
     dialog.setOnDismissListener(d -> {
       prefs.edit().putBoolean("channelInviteSeen", true).apply();
       if (!isFinishing() && !isDestroyed()) ads.beginConsent();
@@ -518,7 +524,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     LinearLayout lights=box(false);
     lights.setGravity(Gravity.CENTER);
     lights.setFocusable(true);
-    lights.setContentDescription("Window controls: close, minimize, maximize");
+    lights.setContentDescription(UiLanguage.text("Window controls: close, minimize, maximize"));
     lights.setOnClickListener(this::windowMenu);
     header.addView(lights,dp(52),dp(48));
     for (int color : new int[]{0xfffa685e, 0xfff7c052, 0xff52cb6b}) {
@@ -537,7 +543,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     pad(word, 9, 0);
     weight(header, word);
     TextView status =
-        label(service != null && service.ready ? "●  LOCAL" : "○  SETUP", 11, accent, true);
+        label(service != null && service.ready ? "●  "+UiLanguage.text("LOCAL") : "○  "+UiLanguage.text("SETUP"), 11, accent, true);
     status.setBackground(shape(SURFACE, LINE, 14));
     status.setTextColor(0xff98dbb0);
     pad(status,9,4);
@@ -555,7 +561,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       body.addView(center, -1, -1);
       title(center, "Linux workspace", service == null ? "Connecting…" : service.status);
       if (service != null && service.failure != null) {
-        center.addView(label(service.failure, 14, TEXT, false));
+        center.addView(label(UiLanguage.text(service.failure), 14, TEXT, false));
         action(
             center,
             "Retry setup",
@@ -585,13 +591,13 @@ public final class Workbench extends Activity implements ShellService.Listener {
       LinearLayout item=box(true);
       item.setGravity(Gravity.CENTER);
       item.setFocusable(true);
-      item.setContentDescription(PAGES[i]);
+      item.setContentDescription(UiLanguage.text(PAGES[i]));
       item.setSelected(i == page);
       item.setOnClickListener(v -> go(n));
       ImageView glyph=new ImageView(this);
       glyph.setImageDrawable(new WorkspaceIcon(PAGES[i], i==page?0xffcae7ff:MUTED,dp(20)));
       item.addView(glyph,dp(21),dp(21));
-      TextView caption=label(PAGES[i],11,i==page?TEXT:MUTED,false);
+      TextView caption=label(UiLanguage.text(PAGES[i]),11,i==page?TEXT:MUTED,false);
       caption.setGravity(Gravity.CENTER);
       item.addView(caption,-1,-2);
       if(i==page)item.setBackground(shape(0xff313949,LINE,21));
@@ -713,11 +719,11 @@ public final class Workbench extends Activity implements ShellService.Listener {
     new AlertDialog.Builder(this)
         .setTitle(s.mSessionName)
         .setItems(
-            new String[] {"Rename tab", "Close tab"},
+            UiLanguage.choices(new String[] {"Rename tab", "Close tab"}),
             (d, i) -> {
               if (i == 0)
                 input(
-                    "Rename tab",
+                    UiLanguage.text("Rename tab"),
                     s.mSessionName,
                     t -> {
                       if (!t.trim().isEmpty()) s.mSessionName = t.trim();
@@ -725,7 +731,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
                     });
               else
                 confirm(
-                    "Close " + s.mSessionName + "?",
+                    UiLanguage.text("Close ") + s.mSessionName + "?",
                     "The process in this tab will end.",
                     () -> service.closeTab(s));
             })
@@ -734,10 +740,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
 
   void confirm(String title, String message, Runnable run) {
     new AlertDialog.Builder(this)
-        .setTitle(title)
-        .setMessage(message)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Continue", (d, w) -> run.run())
+        .setTitle(UiLanguage.text(title))
+        .setMessage(UiLanguage.text(message))
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
+        .setPositiveButton(UiLanguage.text("Continue"), (d, w) -> run.run())
         .show();
   }
 
@@ -747,10 +753,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
     input.setText(current);
     input.selectAll();
     new AlertDialog.Builder(this)
-        .setTitle(title)
+        .setTitle(UiLanguage.text(title))
         .setView(input)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Save", (d, w) -> done.accept(input.getText().toString()))
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
+        .setPositiveButton(UiLanguage.text("Save"), (d, w) -> done.accept(input.getText().toString()))
         .show();
   }
 

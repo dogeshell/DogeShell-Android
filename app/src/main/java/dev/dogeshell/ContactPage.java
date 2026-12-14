@@ -30,12 +30,12 @@ final class ContactPage {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
         Uri uri = request.getUrl();
         String href = uri.toString();
-        if (href.equals(URL) || href.equals(URL + "/")) return false;
+        if (href.equals(pageUrl()) || href.equals(pageUrl() + "/")) return false;
         if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())
             && ("t.me".equals(uri.getHost()) || "youtube.com".equals(uri.getHost())
                 || "www.instagram.com".equals(uri.getHost()))) {
           try { activity.startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
-          catch (ActivityNotFoundException e) { activity.copy(href); activity.toast("Link copied"); }
+          catch (ActivityNotFoundException e) { activity.copy(href); activity.toast(UiLanguage.text("Link copied")); }
         }
         return true;
       }
@@ -50,15 +50,21 @@ final class ContactPage {
     load();
   }
 
+  private String pageUrl() {
+    String lang = UiLanguage.tag(activity);
+    return "en".equals(lang) ? URL : URL + "/" + lang + ".html";
+  }
+
   private void load() {
     retry.setVisibility(android.view.View.GONE);
-    web.loadUrl(URL);
+    web.loadUrl(pageUrl());
   }
 
   private void offline() {
     if (retry.getVisibility() == android.view.View.VISIBLE) return;
     retry.setVisibility(android.view.View.VISIBLE);
-    web.loadUrl("file:///android_asset/contact.html");
+    String lang = UiLanguage.tag(activity);
+    web.loadUrl("file:///android_asset/contact" + ("en".equals(lang) ? "" : "-" + lang) + ".html");
   }
 
   void attach(LinearLayout parent) {

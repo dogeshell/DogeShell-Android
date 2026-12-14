@@ -29,7 +29,7 @@ final class FloatingTerminal {
             | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
     params.gravity = Gravity.TOP | Gravity.LEFT;
     params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-    params.setTitle("DogeShell floating terminal");
+    params.setTitle(UiLanguage.text("DogeShell floating terminal"));
     params.x = host.dp(12);
     params.y = host.dp(64);
     window = new LinearLayout(host) {
@@ -47,9 +47,9 @@ final class FloatingTerminal {
     host.pad(window, 6, 4);
     LinearLayout bar = host.box(false);
     bar.setGravity(Gravity.CENTER_VERTICAL);
-    TextView handle = host.label("⠿  DogeShell · " + session.mSessionName, 13, Workbench.TEXT, false);
+    TextView handle = host.label(UiLanguage.text("⠿  DogeShell · ") + session.mSessionName, 13, Workbench.TEXT, false);
     handle.setSingleLine(true);
-    handle.setContentDescription("Move floating terminal");
+    handle.setContentDescription(UiLanguage.text("Move floating terminal"));
     handle.setOnTouchListener((v, e) -> {
       switch(e.getActionMasked()) {
         case MotionEvent.ACTION_DOWN:
@@ -63,10 +63,10 @@ final class FloatingTerminal {
     });
     host.weight(bar, handle);
     Button full=host.button("⛶", () -> host.restoreFloating());
-    full.setContentDescription("Open terminal in full screen");
+    full.setContentDescription(UiLanguage.text("Open terminal in full screen"));
     bar.addView(full,host.dp(48),-1);
     Button close=host.button("×", host::closeFloating);
-    close.setContentDescription("Close floating window and keep shell running");
+    close.setContentDescription(UiLanguage.text("Close floating window and keep shell running"));
     bar.addView(close,host.dp(44),-1);
     window.addView(bar,-1,host.dp(44));
     terminal=host.makeTerminal(session);
@@ -85,7 +85,7 @@ final class FloatingTerminal {
       host.weight(keys,k);
     }
     Button release=host.button("Done",this::releaseInput);
-    release.setContentDescription("Return keyboard to the app underneath");
+    release.setContentDescription(UiLanguage.text("Return keyboard to the app underneath"));
     keys.addView(release,-2,-1);
     window.addView(keys,-1,host.dp(38));
   }

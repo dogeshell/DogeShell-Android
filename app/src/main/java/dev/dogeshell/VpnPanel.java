@@ -46,16 +46,16 @@ final class VpnPanel {
 
   void show() {
     new AlertDialog.Builder(a)
-        .setTitle("OpenVPN")
+        .setTitle(UiLanguage.text("OpenVPN"))
         .setItems(
-            new String[] {
+            UiLanguage.choices(new String[] {
               "Import .ovpn and connect",
               "Connect a saved profile",
               "Connection status",
               "Disconnect VPN",
               "Portmap.io configuration and rules",
               "Open VPN client"
-            },
+            }),
             (d, i) -> {
               switch (i) {
                 case 0:
@@ -74,14 +74,14 @@ final class VpnPanel {
                   withApi(
                       () ->
                           new AlertDialog.Builder(a)
-                              .setTitle("OpenVPN status")
+                              .setTitle(UiLanguage.text("OpenVPN status"))
                               .setMessage(status)
-                              .setPositiveButton("Close", null)
+                              .setPositiveButton(UiLanguage.text("Close"), null)
                               .show());
                   break;
                 case 3:
                   a.confirm(
-                      "Disconnect OpenVPN?",
+                      UiLanguage.text("Disconnect OpenVPN?"),
                       "This closes the active OpenVPN for Android connection.",
                       () ->
                           withApi(
@@ -107,13 +107,13 @@ final class VpnPanel {
 
   void install() {
     new AlertDialog.Builder(a)
-        .setTitle("Install OpenVPN for Android")
+        .setTitle(UiLanguage.text("Install OpenVPN for Android"))
         .setMessage(
-            "DogeShell uses this VPN client to import profiles, handle authentication and connect"
-                + " through Android’s VPN service.")
-        .setNegativeButton("Cancel", null)
+            UiLanguage.text("DogeShell uses this VPN client to import profiles, handle authentication and connect"
+                + " through Android’s VPN service."))
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
         .setPositiveButton(
-            "Open store",
+            UiLanguage.text("Open store"),
             (d, w) -> browser("https://play.google.com/store/apps/details?id=" + ENGINE))
         .show();
   }
@@ -123,7 +123,7 @@ final class VpnPanel {
       a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
     } catch (ActivityNotFoundException e) {
       a.copy(url);
-      a.toast("Link copied");
+      a.toast(UiLanguage.text("Link copied"));
     }
   }
 
@@ -178,13 +178,13 @@ final class VpnPanel {
     try {
       List<APIVpnProfile> ps = api.getProfiles();
       if (ps == null || ps.isEmpty()) {
-        a.toast("Import a profile first");
+        a.toast(UiLanguage.text("Import a profile first"));
         return;
       }
       String[] names = new String[ps.size()];
       for (int i = 0; i < ps.size(); i++) names[i] = ps.get(i).mName;
       new AlertDialog.Builder(a)
-          .setTitle("Connect a VPN profile")
+          .setTitle(UiLanguage.text("Connect a VPN profile"))
           .setItems(names, (d, i) -> connect(ps.get(i).mUUID))
           .show();
     } catch (Exception e) {
@@ -198,7 +198,7 @@ final class VpnPanel {
           () -> {
             try {
               api.startProfile(uuid);
-              a.toast("OpenVPN connection requested");
+              a.toast(UiLanguage.text("OpenVPN connection requested"));
             } catch (Exception e) {
               a.error(e.toString());
             }
@@ -241,7 +241,7 @@ final class VpnPanel {
         },
         cfg ->
             a.input(
-                "VPN profile name",
+                UiLanguage.text("VPN profile name"),
                 "My VPN",
                 name ->
                     withApi(
@@ -274,23 +274,23 @@ final class VpnPanel {
         if (link.getAddress() instanceof java.net.Inet4Address) addresses.add(link.getAddress());
     }
     if (addresses.isEmpty()) {
-      a.error("Connect an IPv4 VPN that includes DogeShell first.");
+      a.error(UiLanguage.text("Connect an IPv4 VPN that includes DogeShell first."));
       return;
     }
     String[] choices = new String[addresses.size()];
     for (int i = 0; i < choices.length; i++) choices[i] = addresses.get(i).getHostAddress();
     new AlertDialog.Builder(a)
-        .setTitle("Serve on VPN address")
+        .setTitle(UiLanguage.text("Serve on VPN address"))
         .setItems(
             choices,
             (dialog, i) ->
                 a.input(
-                    "Public mapping hostname (optional)",
+                    UiLanguage.text("Public mapping hostname (optional)"),
                     "",
                     name -> {
                       String host = name.trim();
                       if (!host.isEmpty() && !host.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,252}")) {
-                        a.error("Enter a hostname without scheme or port");
+                        a.error(UiLanguage.text("Enter a hostname without scheme or port"));
                         return;
                       }
                       ShellService svc = a.service;
@@ -299,7 +299,7 @@ final class VpnPanel {
                       int port = java.net.URI.create(original.url()).getPort();
                       java.net.InetAddress address = addresses.get(i);
                       a.confirm(
-                          "Expose this site through the VPN?",
+                          UiLanguage.text("Expose this site through the VPN?"),
                           "Serve "
                               + a.files.display(original.root)
                               + " on "

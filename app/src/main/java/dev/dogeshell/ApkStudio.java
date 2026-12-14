@@ -34,8 +34,8 @@ final class ApkStudio {
     a.pad(list, 16, 12);
     list.setBackgroundColor(Workbench.BG);
     scroll.addView(list);
-    AlertDialog dialog = new AlertDialog.Builder(a).setTitle("APK Studio")
-        .setView(scroll).setNegativeButton("Close", null).create();
+    AlertDialog dialog = new AlertDialog.Builder(a).setTitle(UiLanguage.text("APK Studio"))
+        .setView(scroll).setNegativeButton(UiLanguage.text("Close"), null).create();
     a.title(list, p == null ? "Start a project" : p.getFileName().toString(),
         p == null ? "Import your standalone APK to begin." : ready
             ? "Decoded project ready to edit and rebuild." : "APK imported. Decode it to edit its files.");
@@ -46,8 +46,8 @@ final class ApkStudio {
     if (p != null) {
       group(list, "2 · Decode and edit");
       action(list, dialog, "Decode APK", "Choose a full project with smali or resources only.", () -> {
-        if (tools("apktool")) new AlertDialog.Builder(a).setTitle("Decode mode")
-            .setItems(new String[]{"Full project (resources + smali)", "Resources only (preserve original DEX)"},
+        if (tools("apktool")) new AlertDialog.Builder(a).setTitle(UiLanguage.text("Decode mode"))
+            .setItems(UiLanguage.choices(new String[]{"Full project (resources + smali)", "Resources only (preserve original DEX)"}),
                 (d, i) -> job(p, "decode", i == 0 ? "full" : "resources")).show();
       });
       if (ready) {
@@ -62,10 +62,10 @@ final class ApkStudio {
             action(list, dialog, "Browse " + dir, "Open the decoded " + dir + " folder.", () -> a.files.enter(sub));
         }
         action(list, dialog, "Change app name", "Set the launcher label for the next build.", () ->
-            a.input("New app name", "", name -> a.work(() -> {
+            a.input(UiLanguage.text("New app name"), "", name -> a.work(() -> {
               ApkResources.edit(tree, name, null);
               return true;
-            }, ok -> a.toast("App label changed. Rebuild to apply."))));
+            }, ok -> a.toast(UiLanguage.text("App label changed. Rebuild to apply.")))));
         action(list, dialog, "Replace launcher icon", "Choose a new image from this device.", () -> {
           a.prefs.edit().putString("studioIconId", p.getFileName().toString()).apply();
           pick("image/*", 86);
@@ -83,14 +83,14 @@ final class ApkStudio {
     }
     group(list, "Help");
     action(list, dialog, "Quick guide", "Learn which buttons to use for your first edit.", () ->
-        new AlertDialog.Builder(a).setTitle("Your first APK edit")
-            .setMessage("1. Install tools and import an APK you own.\n\n2. Decode the full project. Use Change app name for a simple first edit.\n\n3. Build edited project and sign. Reuse the project test key for later updates.\n\n4. Install or export the newest rebuilt APK. Android checks the signing key before installing an update.")
-            .setPositiveButton("Back to Studio", (d, i) -> show()).show());
+        new AlertDialog.Builder(a).setTitle(UiLanguage.text("Your first APK edit"))
+            .setMessage(UiLanguage.text("1. Install tools and import an APK you own.\n\n2. Decode the full project. Use Change app name for a simple first edit.\n\n3. Build edited project and sign. Reuse the project test key for later updates.\n\n4. Install or export the newest rebuilt APK. Android checks the signing key before installing an update."))
+            .setPositiveButton(UiLanguage.text("Back to Studio"), (d, i) -> show()).show());
     dialog.show();
   }
 
   void group(android.widget.LinearLayout list, String text) {
-    android.widget.TextView heading = a.label(text, 15, a.accent, true);
+    android.widget.TextView heading = a.label(UiLanguage.text(text), 15, a.accent, true);
     heading.setPadding(0, a.dp(18), 0, a.dp(2));
     list.addView(heading);
   }
@@ -107,7 +107,7 @@ final class ApkStudio {
 
   boolean decoded(Path p) {
     if (Files.isRegularFile(p.resolve("decoded/apktool.yml"))) return true;
-    a.toast("Decode the APK first");
+    a.toast(UiLanguage.text("Decode the APK first"));
     return false;
   }
 
@@ -122,7 +122,7 @@ final class ApkStudio {
 
   void install() {
     a.confirm(
-        "Install or repair APK Studio tools?",
+        UiLanguage.text("Install or repair APK Studio tools?"),
         "Update the native C++ runtime, AAPT tools, Apktool, OpenJDK and apksigner using verified"
             + " package indexes.",
         () ->
@@ -140,11 +140,11 @@ final class ApkStudio {
 
   void sign(Path p, String mode) {
     new AlertDialog.Builder(a)
-        .setTitle("Test signing key")
+        .setTitle(UiLanguage.text("Test signing key"))
         .setItems(
-            new String[] {
+            UiLanguage.choices(new String[] {
               "Project test key (reusable for updates)", "New random test key for this build"
-            },
+            }),
             (d, i) -> job(p, mode, i == 1 ? "fresh" : "reuse"))
         .show();
   }
@@ -184,13 +184,13 @@ final class ApkStudio {
         },
         apks -> {
           if (apks.isEmpty()) {
-            a.toast("Build the edited project first");
+            a.toast(UiLanguage.text("Build the edited project first"));
             return;
           }
           String[] names = new String[apks.size()];
           for (int i = 0; i < names.length; i++) names[i] = apks.get(i).getFileName().toString();
           new AlertDialog.Builder(a)
-              .setTitle("Signed APKs · newest first")
+              .setTitle(UiLanguage.text("Signed APKs · newest first"))
               .setItems(
                   names,
                   (d, i) -> {
@@ -198,9 +198,9 @@ final class ApkStudio {
                     new AlertDialog.Builder(a)
                         .setTitle(names[i])
                         .setItems(
-                            new String[] {
+                            UiLanguage.choices(new String[] {
                               "Install on this device", "Export a copy", "Open outputs folder"
-                            },
+                            }),
                             (dialog, k) -> {
                               if (k == 0) installOutput(apk);
                               else if (k == 1) a.files.exportCopy(apk);
@@ -217,7 +217,7 @@ final class ApkStudio {
       Workspace.checked(a.home, apk);
       if (!a.getPackageManager().canRequestPackageInstalls()) {
         a.confirm(
-            "Allow installation from DogeShell?",
+            UiLanguage.text("Allow installation from DogeShell?"),
             "Open Android settings to allow this source, then return and tap Install again.",
             () -> {
               try {
@@ -226,7 +226,7 @@ final class ApkStudio {
                         android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + a.getPackageName())));
               } catch (ActivityNotFoundException e) {
-                a.error("Open Android Settings → Install unknown apps → DogeShell.");
+                a.error(UiLanguage.text("Open Android Settings → Install unknown apps → DogeShell."));
               }
             });
         return;
@@ -258,11 +258,11 @@ final class ApkStudio {
         },
         ids -> {
           if (ids.isEmpty()) {
-            a.toast("No APK Studio projects yet");
+            a.toast(UiLanguage.text("No APK Studio projects yet"));
             return;
           }
           new AlertDialog.Builder(a)
-              .setTitle("APK projects")
+              .setTitle(UiLanguage.text("APK projects"))
               .setItems(ids.toArray(new String[0]), (d, i) -> select(ids.get(i)))
               .show();
         });
@@ -294,7 +294,7 @@ final class ApkStudio {
       long size = Files.size(target);
       java.nio.file.attribute.FileTime modified = Files.getLastModifiedTime(target);
       a.confirm(
-          "Replace this decoded file?",
+          UiLanguage.text("Replace this decoded file?"),
           a.files.display(target),
           () ->
               a.work(
@@ -329,7 +329,7 @@ final class ApkStudio {
                     return true;
                   },
                   ok -> {
-                    a.toast("Replaced. Build the edited project to apply.");
+                    a.toast(UiLanguage.text("Replaced. Build the edited project to apply."));
                     if (a.page == 1) a.files.load();
                   }));
     } catch (Exception e) {
@@ -379,15 +379,15 @@ final class ApkStudio {
             ApkResources.edit(decoded, null, bytes.toByteArray());
             return true;
           },
-          ok -> a.toast("Launcher icon changed. Rebuild to apply."));
+          ok -> a.toast(UiLanguage.text("Launcher icon changed. Rebuild to apply.")));
       return;
     }
     a.input(
-        "Project name",
+        UiLanguage.text("Project name"),
         "test-app",
         name -> {
           if (!name.matches("[a-zA-Z0-9_-]{1,48}")) {
-            a.error("Use 1–48 letters, digits, dashes or underscores");
+            a.error(UiLanguage.text("Use 1–48 letters, digits, dashes or underscores"));
             return;
           }
           a.work(

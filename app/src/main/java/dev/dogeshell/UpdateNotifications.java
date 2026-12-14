@@ -53,7 +53,7 @@ public final class UpdateNotifications extends FirebaseMessagingService {
   static NotificationChannel channel(Context context) {
     NotificationManager manager = context.getSystemService(NotificationManager.class);
     manager.createNotificationChannel(new NotificationChannel(
-        CHANNEL, "DogeShell updates", NotificationManager.IMPORTANCE_DEFAULT));
+        CHANNEL, UiLanguage.text("DogeShell updates"), NotificationManager.IMPORTANCE_DEFAULT));
     return manager.getNotificationChannel(CHANNEL);
   }
 
@@ -67,14 +67,14 @@ public final class UpdateNotifications extends FirebaseMessagingService {
 
     Uri url=destination(link);
     Intent open=url==null ? new Intent(context, Workbench.class) : browser(context,url);
-    PendingIntent launch=PendingIntent.getActivity(context,NOTICE_ID,open,PendingIntent.FLAG_IMMUTABLE);
+    PendingIntent launch=PendingIntent.getActivity(context,NOTICE_ID,open,PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     Notification.Builder notification=new Notification.Builder(context,CHANNEL)
-        .setSmallIcon(R.drawable.doge_icon).setContentTitle("DogeShell update").setContentText(body)
+        .setSmallIcon(R.drawable.doge_icon).setContentTitle(UiLanguage.text("DogeShell update")).setContentText(body)
         .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true)
         .setContentIntent(launch).setVisibility(Notification.VISIBILITY_PRIVATE);
     if(url!=null){
       notification.setSubText(url.getHost());
-      notification.addAction(new Notification.Action.Builder(null,"Open link",launch).build());
+      notification.addAction(new Notification.Action.Builder(null,UiLanguage.text("Open link"),launch).build());
     }
     try {
       manager.notify(NOTICE_ID, notification.build());

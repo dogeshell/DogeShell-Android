@@ -42,11 +42,11 @@ final class AiPanel {
     scroll.addView(l);
     AlertDialog dlg =
         new AlertDialog.Builder(a)
-            .setTitle("AI provider")
+            .setTitle(UiLanguage.text("AI provider"))
             .setView(scroll)
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Forget key", (d, w) -> prefs.edit().clear().apply())
-            .setPositiveButton("Save", null)
+            .setNegativeButton(UiLanguage.text("Cancel"), null)
+            .setNeutralButton(UiLanguage.text("Forget key"), (d, w) -> prefs.edit().clear().apply())
+            .setPositiveButton(UiLanguage.text("Save"), null)
             .create();
     dlg.setOnShowListener(
         d ->
@@ -74,7 +74,7 @@ final class AiPanel {
                         }
                         KeyVault.save(prefs, ep, k, m);
                         dlg.dismiss();
-                        a.toast("Provider saved");
+                        a.toast(UiLanguage.text("Provider saved"));
                       } catch (Exception e) {
                         a.error(e.getMessage());
                       }
@@ -84,7 +84,7 @@ final class AiPanel {
 
   void choose(Path target) {
     if (busy) {
-      a.toast("An AI request is in progress");
+      a.toast(UiLanguage.text("An AI request is in progress"));
       return;
     }
     if (!prefs.contains("key")) {
@@ -95,23 +95,23 @@ final class AiPanel {
     a.pad(l, 18, 8);
     l.addView(a.label(a.files.display(target), 14, a.accent, true));
     Spinner mode = new Spinner(a);
-    mode.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, MODES));
+    mode.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_spinner_dropdown_item, UiLanguage.choices(MODES)));
     l.addView(mode);
     EditText prompt = new EditText(a);
-    prompt.setHint("What should the agent do here?");
+    prompt.setHint(UiLanguage.text("What should the agent do here?"));
     prompt.setMinLines(3);
     l.addView(prompt);
     new AlertDialog.Builder(a)
-        .setTitle("Workspace agent")
+        .setTitle(UiLanguage.text("Workspace agent"))
         .setView(l)
-        .setNegativeButton("Cancel", null)
-        .setNeutralButton("Provider", (d, w) -> configure())
+        .setNegativeButton(UiLanguage.text("Cancel"), null)
+        .setNeutralButton(UiLanguage.text("Provider"), (d, w) -> configure())
         .setPositiveButton(
-            "Review context",
+            UiLanguage.text("Review context"),
             (d, w) -> {
               String request = prompt.getText().toString().trim();
               if (request.isEmpty() || request.length() > 12000) {
-                a.error("Enter a request up to 12,000 characters");
+                a.error(UiLanguage.text("Enter a request up to 12,000 characters"));
                 return;
               }
               int role = mode.getSelectedItemPosition();
@@ -125,7 +125,7 @@ final class AiPanel {
                             ? "(empty context)"
                             : String.join("\n", ctx.originals.keySet());
                     a.confirm(
-                        "Send selected code to " + URI.create(endpoint).getHost() + "?",
+                        UiLanguage.text("Send selected code to ") + URI.create(endpoint).getHost() + "?",
                         model
                             + " · "
                             + MODES[role]
@@ -257,12 +257,12 @@ final class AiPanel {
     view.addView(text);
     AlertDialog.Builder dlg =
         new AlertDialog.Builder(a)
-            .setTitle("Agent result")
+            .setTitle(UiLanguage.text("Agent result"))
             .setView(view)
-            .setNegativeButton("Close", null);
+            .setNegativeButton(UiLanguage.text("Close"), null);
     if (!changes.isEmpty())
       dlg.setPositiveButton(
-          "Write " + changes.size() + " file(s)",
+          UiLanguage.text("Write ") + changes.size() + " file(s)",
           (d, w) ->
               a.work(
                   () -> {
@@ -270,7 +270,7 @@ final class AiPanel {
                     return true;
                   },
                   ok -> {
-                    a.toast("Changes saved");
+                    a.toast(UiLanguage.text("Changes saved"));
                     if (a.page == 1) a.files.load();
                   }));
     dlg.show();

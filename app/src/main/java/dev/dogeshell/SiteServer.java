@@ -43,6 +43,24 @@ final class SiteServer implements Closeable {
     return "http://" + bindHost + ":" + socket.getLocalPort() + "/";
   }
 
+  int preview(String method, String target) throws IOException, URISyntaxException {
+    URI uri = new URI(target);
+    if (!("GET".equals(method) || "HEAD".equals(method)) || !bindHost.equals("127.0.0.1")
+        || !target.startsWith("/") || target.startsWith("//") || target.contains("\\")
+        || uri.isAbsolute() || uri.getRawAuthority()!=null || uri.getRawFragment()!=null
+        || uri.toASCIIString().length()>2000)
+      throw new IOException("Use a local path starting with /");
+    try (Socket client = new Socket()) {
+      client.connect(socket.getLocalSocketAddress(), 4000);
+      client.setSoTimeout(4000);
+      String message = method + " " + uri.toASCIIString() + " HTTP/1.1\r\nHost: "
+          + bindHost + "\r\nConnection: close\r\n\r\n";
+      client.getOutputStream().write(message.getBytes(StandardCharsets.US_ASCII));
+      String response = line(client.getInputStream(), 256);
+      return Integer.parseInt(response.split(" ", 3)[1]);
+    }
+  }
+
   private void accept() {
     while (!socket.isClosed()) {
       try {
@@ -71,8 +89,21 @@ final class SiteServer implements Closeable {
     throw new IOException("Headers too large");
   }
 
-  private static void headers(OutputStream out, String code, String mime, long size)
+  private final java.util.ArrayDeque<String> entries = new java.util.ArrayDeque<>();
+  synchronized String history() { return String.join("\n", entries); }
+  synchronized void clearHistory() { entries.clear(); }
+  private synchronized void record(String[] request, String status, long bytes) {
+    if (request.length < 2) return;
+    String method = request[0].matches("[A-Z]{1,12}") ? request[0] : "?";
+    String path = request[1].split("[?#]",2)[0].replaceAll("[^a-zA-Z0-9/_.%~-]", "_");
+    if (!path.startsWith("/")) path = "/";
+    if (path.length()>160) path=path.substring(0,160)+"…";
+    if (entries.size()>=75) entries.removeLast();
+    entries.addFirst(method+" "+path+"  →  "+status+"  ·  "+bytes+" B");
+  }
+  private void headers(String[] request, OutputStream out, String code, String mime, long size)
       throws IOException {
+    record(request, code, size);
     String head =
         "HTTP/1.1 "
             + code
@@ -136,25 +167,25 @@ final class SiteServer implements Closeable {
         String header = line(in, 4096);
         if (header.isEmpty()) break;
         if ((total += header.length() + 2) > 16384) {
-          headers(out, "431 Too Large", "text/plain", 0);
+          headers(request, out, "431 Too Large", "text/plain", 0);
           return;
         }
         if (header.regionMatches(true, 0, "Host:", 0, 5))
           host = header.substring(5).trim().toLowerCase(Locale.ROOT);
       }
       if (request.length != 3) {
-        headers(out, "400 Bad Request", "text/plain", 0);
+        headers(request, out, "400 Bad Request", "text/plain", 0);
         return;
       }
       String hostname = host.replaceFirst(":[0-9]{1,5}$", "");
       if (!(hostname.equals("localhost")
           || hostname.equals(bindHost)
           || (!publicHost.isEmpty() && hostname.equals(publicHost)))) {
-        headers(out, "403 Forbidden", "text/plain", 0);
+        headers(request, out, "403 Forbidden", "text/plain", 0);
         return;
       }
       if (!(request[0].equals("GET") || request[0].equals("HEAD"))) {
-        headers(out, "405 Method Not Allowed", "text/plain", 0);
+        headers(request, out, "405 Method Not Allowed", "text/plain", 0);
         return;
       }
       Path file;
@@ -171,11 +202,11 @@ final class SiteServer implements Closeable {
         Workspace.checked(root, file);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException();
       } catch (Exception e) {
-        headers(out, "404 Not Found", "text/plain", 0);
+        headers(request, out, "404 Not Found", "text/plain", 0);
         return;
       }
       try (InputStream content = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-        headers(out, "200 OK", mime(file), Files.size(file));
+        headers(request, out, "200 OK", mime(file), Files.size(file));
         if (request[0].equals("GET")) {
           byte[] buf = new byte[32768];
           int n;
