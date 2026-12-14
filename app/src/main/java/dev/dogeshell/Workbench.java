@@ -491,6 +491,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   }
 
   void go(int i) {
+    if (i != page) ads.cancelPendingReward();
     if (page == 0 && i != 0)
       getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
     if (page == 2 && i != 2) ads.pause();

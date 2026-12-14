@@ -16,6 +16,7 @@ final class StudioAds {
   private static final String PUBLISHER = "ca-app-pub-8910711203735682/";
   private static final String TEST = "ca-app-pub-3940256099942544/";
   private static final long HOUR = 3600000L;
+  private static final long REWARD_PERIOD = 3 * HOUR;
   private final Workbench a;
   private final ConsentInformation consent;
   private final long opened = SystemClock.elapsedRealtime();
@@ -29,12 +30,12 @@ final class StudioAds {
   private final Handler timer = new Handler(Looper.getMainLooper());
   private final Runnable offer = this::maybeOffer;
   private long remaining = OFFER_DELAY, focusedSince;
-  private boolean sessionOfferUsed, resumed;
+  private boolean rewardRequested, resumed;
 
   void startSession() {
     if (!fullScreen) {
       remaining = OFFER_DELAY;
-      sessionOfferUsed = false;
+      focusedSince = 0;
     }
   }
 
@@ -44,24 +45,40 @@ final class StudioAds {
       remaining = Math.max(0L, remaining - (SystemClock.elapsedRealtime() - focusedSince));
       focusedSince = 0;
     }
-    if (focused && resumed && !sessionOfferUsed && !fullScreen && !quiet()) {
+    if (focused && resumed && !fullScreen) {
+      if (rewardRequested && reward != null) {
+        presentReward();
+        return;
+      }
       focusedSince = SystemClock.elapsedRealtime();
-      timer.postDelayed(offer, remaining);
+      long due = Math.max(a.prefs.getLong("nextRewardOffer",0),a.prefs.getLong("adFreeUntil",0));
+      timer.postDelayed(offer, Math.max(remaining, due-System.currentTimeMillis()));
     }
   }
 
   private void maybeOffer() {
-    if (!initialized || !allowed() || !resumed || !a.hasWindowFocus() || fullScreen || sessionOfferUsed) return;
-    if (focusedSince == 0 || SystemClock.elapsedRealtime() - focusedSince < remaining) return;
-    sessionOfferUsed = true;
-    new AlertDialog.Builder(a).setTitle("One hour without ads")
-        .setMessage("Finish one rewarded ad to pause banner and interstitial ads for an hour.")
-        .setNegativeButton("Keep using DogeShell", null)
+    if (!resumed || !a.hasWindowFocus() || fullScreen || rewardRequested || !allowed()) return;
+    if (a.prefs.getLong("nextRewardOffer", 0) > System.currentTimeMillis()) {
+      focusChanged(true);
+      return;
+    }
+    if (!initialized) { sync(); return; }
+    postponeOffer();
+    new AlertDialog.Builder(a).setTitle("Three hours without ads")
+        .setMessage("Finish one rewarded ad to pause banner and interstitial ads on this device for three hours.")
+        .setNegativeButton("Continue", null)
         .setPositiveButton("Watch ad", (d, i) -> requestReward()).show();
   }
 
+  private void postponeOffer() {
+    a.prefs.edit().putLong("nextRewardOffer",System.currentTimeMillis()+REWARD_PERIOD).apply();
+    timer.removeCallbacks(offer);
+  }
+
+  void cancelPendingReward() { rewardRequested = false; }
+
   void activityResumed() { resumed = true; focusChanged(a.hasWindowFocus()); }
-  void activityPaused() { resumed = false; focusChanged(false); }
+  void activityPaused() { rewardRequested = false; resumed = false; focusChanged(false); }
 
   StudioAds(Workbench a) {
     this.a = a;
@@ -120,10 +137,8 @@ final class StudioAds {
     }
     if (!initialized || !allowed()) return;
     loadInter();
-    a.card(parent, "Pause ads for one hour", "Watch one optional rewarded ad to hide banner and interstitial ads.",
-        () -> new AlertDialog.Builder(a).setTitle("One hour without ads")
-          .setMessage("Finish a rewarded ad to pause ads on this device for one hour.")
-          .setNegativeButton("Cancel", null).setPositiveButton("Watch ad", (d, i) -> requestReward()).show());
+    a.card(parent, "Watch ad", "Finish one rewarded ad for three hours without banners or interstitials.",
+        this::requestReward);
     LinearLayout host = a.box(true);
     a.pad(host, 0, 24);
     host.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -175,45 +190,63 @@ final class StudioAds {
   }
 
   private void requestReward() {
-    if (!allowed() || fullScreen) return;
+    if (!allowed() || !resumed || fullScreen) return;
+    if (rewardRequested) return;
+    rewardRequested = true;
+    postponeOffer();
     if (reward != null && SystemClock.elapsedRealtime() - rewardTime < HOUR) {
-      RewardedAd selected = reward;
-      reward = null;
-      fullScreen = true;
-      selected.setFullScreenContentCallback(new FullScreenContentCallback() {
-        @Override public void onAdDismissedFullScreenContent() {
-          fullScreen = false;
-          if (alive() && a.page == 2) a.render();
-        }
-        @Override public void onAdFailedToShowFullScreenContent(AdError error) {
-          fullScreen = false; a.toast("Ad unavailable. Try again later.");
-        }
-      });
-      selected.show(a, item -> {
-        a.prefs.edit().putLong("adFreeUntil", System.currentTimeMillis() + HOUR).apply();
-        destroy();
-        a.toast("One ad-free hour started");
-      });
+      presentReward();
       return;
     }
-    if (rewardLoading) { a.toast("Rewarded ad is loading"); return; }
+    reward = null;
+    if (rewardLoading) return;
     rewardLoading = true;
     a.toast("Loading rewarded ad…");
     RewardedAd.load(a, unit("9494317723", "5224354917"), new AdRequest.Builder().build(),
         new RewardedAdLoadCallback() {
           @Override public void onAdLoaded(RewardedAd loaded) {
             rewardLoading = false;
-            if (!allowed()) return;
+            if (!allowed()) { rewardRequested = false; return; }
             reward = loaded; rewardTime = SystemClock.elapsedRealtime();
-            if (resumed && a.hasWindowFocus() && !fullScreen)
-              new AlertDialog.Builder(a).setTitle("Your rewarded ad is ready")
-                  .setNegativeButton("Later", null).setPositiveButton("Watch now", (d,i) -> requestReward()).show();
+            presentReward();
           }
           @Override public void onAdFailedToLoad(LoadAdError error) {
             rewardLoading = false;
-            if (alive()) a.toast("No rewarded ad available. Try again later.");
+            rewardRequested = false;
+            if (alive() && resumed) {
+              a.toast("No rewarded ad available. Try again later.");
+              focusChanged(a.hasWindowFocus());
+            }
           }
         });
+  }
+
+  private void presentReward() {
+    if (!rewardRequested || reward == null || !resumed || !a.hasWindowFocus() || fullScreen || !allowed()) return;
+    rewardRequested = false;
+    if (SystemClock.elapsedRealtime() - rewardTime >= HOUR) {
+      reward = null;
+      requestReward();
+      return;
+    }
+    RewardedAd selected = reward;
+    reward = null;
+    fullScreen = true;
+    selected.setFullScreenContentCallback(new FullScreenContentCallback() {
+      @Override public void onAdDismissedFullScreenContent() {
+        fullScreen = false;
+        focusChanged(a.hasWindowFocus());
+        if (alive() && a.page == 2) a.render();
+      }
+      @Override public void onAdFailedToShowFullScreenContent(AdError error) {
+        fullScreen = false; focusChanged(a.hasWindowFocus()); a.toast("Ad unavailable. Try again later.");
+      }
+    });
+    selected.show(a, item -> {
+      a.prefs.edit().putLong("adFreeUntil", System.currentTimeMillis() + REWARD_PERIOD).apply();
+      destroy();
+      a.toast("Three ad-free hours started");
+    });
   }
 
   void pause() { if (banner != null) banner.pause(); }
@@ -223,6 +256,6 @@ final class StudioAds {
       if (banner.getParent() instanceof ViewGroup) ((ViewGroup) banner.getParent()).removeView(banner);
       banner.destroy(); banner = null;
     }
-    inter = null; reward = null;
+    inter = null; reward = null; rewardRequested = false;
   }
 }
