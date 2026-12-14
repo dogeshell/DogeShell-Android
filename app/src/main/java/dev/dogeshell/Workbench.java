@@ -85,6 +85,51 @@ public final class Workbench extends Activity implements ShellService.Listener {
       error("Android could not display the floating terminal. Check display-over-apps access.");
     }
   }
+  void restoreFloating() {
+    if (floating == null) return;
+    active = floating.session;
+    startActivity(new Intent(this, Workbench.class)
+        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    page = 0;
+    closeFloating();
+  }
+
+  void windowMenu(View anchor) {
+    PopupWindow menu = new PopupWindow(this);
+    LinearLayout choices = box(false);
+    choices.setBackground(shape(SURFACE,LINE,14));
+    pad(choices,6,4);
+    String[] icons = {"×","−","⛶"};
+    String[] names = {"Close tab","Minimize","Maximize"};
+    for (int i=0; i<names.length; i++) {
+      final int action=i;
+      Button choice=button(icons[i]+"\n"+names[i],()->{
+        menu.dismiss();
+        if (action==0 && active!=null) {
+          TerminalSession selected=active;
+          confirm("Close "+selected.mSessionName+"?", "The process in this tab will end.", () -> service.closeTab(selected));
+        } else if (action==1) moveTaskToBack(true);
+        else if (action==2) {
+          prefs.edit().putBoolean("focusMode",true).apply();
+          go(0);
+        }
+      });
+      choice.setTextSize(13);
+      choice.setEnabled(action==1 || active!=null);
+      choices.addView(choice,dp(82),dp(60));
+    }
+    menu.setContentView(choices);
+    menu.setBackgroundDrawable(shape(SURFACE,LINE,14));
+    menu.setWidth(-2); menu.setHeight(-2);
+    menu.setFocusable(true);
+    menu.setOutsideTouchable(true);
+    menu.setElevation(dp(8));
+    menu.showAsDropDown(anchor);
+    choices.setPivotX(0); choices.setPivotY(0);
+    choices.setScaleX(.75f); choices.setScaleY(.75f);
+    choices.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+  }
+
   void closeFloating() {
     if (floating == null) return;
     floating.remove();
@@ -233,7 +278,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
   public void frame(TerminalSession s) {
     if (floating != null && floating.session == s) floating.terminal.onScreenUpdated();
     TerminalView v = visible.get(s);
-    if (v != null) v.onScreenUpdated();
+    if (v != null) {
+      v.onScreenUpdated();
+      if (v.getTag() instanceof CommandPanel) ((CommandPanel)v.getTag()).scheduleRefresh();
+    }
   }
 
   public void clip(String text) {
@@ -466,13 +514,19 @@ public final class Workbench extends Activity implements ShellService.Listener {
     LinearLayout header = box(false);
     header.setGravity(Gravity.CENTER_VERTICAL);
     pad(header, 13, 0);
+    LinearLayout lights=box(false);
+    lights.setGravity(Gravity.CENTER);
+    lights.setFocusable(true);
+    lights.setContentDescription("Window controls: close, minimize, maximize");
+    lights.setOnClickListener(this::windowMenu);
+    header.addView(lights,dp(52),dp(48));
     for (int color : new int[]{0xfffa685e, 0xfff7c052, 0xff52cb6b}) {
       View dot=new View(this);
       dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
       dot.setBackground(shape(color,0,8));
       LinearLayout.LayoutParams d=new LinearLayout.LayoutParams(dp(8),dp(8));
       d.rightMargin=dp(5);
-      header.addView(dot,d);
+      lights.addView(dot,d);
     }
     TextView mark = label("›_", 16, 0xffa1edee, true);
     mark.setGravity(Gravity.CENTER);
@@ -534,7 +588,8 @@ public final class Workbench extends Activity implements ShellService.Listener {
       glyph.setImageDrawable(new WorkspaceIcon(PAGES[i], i==page?0xffcae7ff:MUTED,dp(20)));
       item.addView(glyph,dp(21),dp(21));
       TextView caption=label(PAGES[i],11,i==page?TEXT:MUTED,false);
-      item.addView(caption);
+      caption.setGravity(Gravity.CENTER);
+      item.addView(caption,-1,-2);
       if(i==page)item.setBackground(shape(0xff313949,LINE,21));
       weight(nav,item);
     }
@@ -638,6 +693,9 @@ public final class Workbench extends Activity implements ShellService.Listener {
     frame.setBackground(shape(android.graphics.Color.parseColor(prefs.getString("bg",style.theme()[1])), LINE, 9));
     frame.setClipToOutline(true);
     frame.addView(view, -1, -1);
+    CommandPanel panel=new CommandPanel(this,s,view);
+    frame.addView(panel,-1,-1);
+    view.setTag(panel);
     weight(panes, frame);
     view.attachSession(s);
     if (s == active) view.requestFocus();

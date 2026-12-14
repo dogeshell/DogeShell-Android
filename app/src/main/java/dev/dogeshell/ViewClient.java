@@ -29,6 +29,10 @@ final class ViewClient implements TerminalViewClient {
   }
 
   public void onSingleTapUp(MotionEvent e) {
+    if (a.floating != null && a.floating.terminal == view) {
+      a.floating.typeHere();
+      return;
+    }
     a.selectPane(session);
     view.requestFocus();
     a.getSystemService(InputMethodManager.class)

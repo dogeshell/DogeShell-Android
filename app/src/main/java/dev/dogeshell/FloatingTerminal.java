@@ -25,13 +25,23 @@ final class FloatingTerminal {
     this.session = session;
     manager = (WindowManager) host.getApplicationContext().getSystemService(Context.WINDOW_SERVICE);
     params = new WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
     params.gravity = Gravity.TOP | Gravity.LEFT;
     params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
     params.setTitle("DogeShell floating terminal");
     params.x = host.dp(12);
     params.y = host.dp(64);
-    window = host.box(true);
+    window = new LinearLayout(host) {
+      @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+          releaseInput();
+          return false;
+        }
+        return super.dispatchTouchEvent(event);
+      }
+    };
+    window.setOrientation(LinearLayout.VERTICAL);
     window.setBackground(host.shape(Workbench.BG, Workbench.LINE, 12));
     window.setClipToOutline(true);
     host.pad(window, 6, 4);
@@ -52,6 +62,9 @@ final class FloatingTerminal {
       }
     });
     host.weight(bar, handle);
+    Button full=host.button("⛶", () -> host.restoreFloating());
+    full.setContentDescription("Open terminal in full screen");
+    bar.addView(full,host.dp(48),-1);
     Button close=host.button("×", host::closeFloating);
     close.setContentDescription("Close floating window and keep shell running");
     bar.addView(close,host.dp(44),-1);
@@ -71,6 +84,9 @@ final class FloatingTerminal {
       });
       host.weight(keys,k);
     }
+    Button release=host.button("Done",this::releaseInput);
+    release.setContentDescription("Return keyboard to the app underneath");
+    keys.addView(release,-2,-1);
     window.addView(keys,-1,host.dp(38));
   }
 
@@ -79,7 +95,24 @@ final class FloatingTerminal {
     resize();
     manager.addView(window,params);
     terminal.attachSession(session);
+  }
+  void typeHere() {
+    if (!window.isAttachedToWindow()) return;
+    params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+    manager.updateViewLayout(window,params);
     terminal.requestFocus();
+    terminal.post(() -> {
+      if (window.isAttachedToWindow() && (params.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0)
+        host.getSystemService(android.view.inputmethod.InputMethodManager.class)
+            .showSoftInput(terminal, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+    });
+  }
+  void releaseInput() {
+    if (!window.isAttachedToWindow() || (params.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) return;
+    host.getSystemService(android.view.inputmethod.InputMethodManager.class)
+        .hideSoftInputFromWindow(terminal.getWindowToken(),0);
+    params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+    manager.updateViewLayout(window,params);
   }
   void resize() {
     Point area=new Point();

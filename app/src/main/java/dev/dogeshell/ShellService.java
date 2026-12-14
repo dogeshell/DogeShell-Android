@@ -13,6 +13,8 @@ import java.util.concurrent.Executors;
 
 public final class ShellService extends Service implements TerminalSessionClient {
   final List<TerminalSession> sessions = new ArrayList<>();
+  final Map<TerminalSession, Long> toolStarts = new WeakHashMap<>();
+  final Map<TerminalSession, Long> toolEnds = new WeakHashMap<>();
   final Handler main = new Handler(Looper.getMainLooper());
   final ExecutorService worker = Executors.newSingleThreadExecutor();
 
@@ -220,6 +222,7 @@ public final class ShellService extends Service implements TerminalSessionClient
         new TerminalSession(executable, cwd.toString(), args, Linux.environment(this), 4000, this);
     s.mSessionName = name;
     sessions.add(s);
+    if (!(args.length > 1 && "--rcfile".equals(args[1]))) toolStarts.put(s,System.nanoTime());
     changed();
     return s;
   }
@@ -262,6 +265,7 @@ public final class ShellService extends Service implements TerminalSessionClient
   public void onTitleChanged(TerminalSession s) {}
 
   public void onSessionFinished(TerminalSession s) {
+    toolEnds.put(s,System.nanoTime());
     changed();
   }
 
