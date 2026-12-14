@@ -22,7 +22,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       LINE = 0xff363c49,
       TEXT = 0xffedf0f5,
       MUTED = 0xffa6adbf;
-  static final String[] PAGES = {"Terminal", "Files", "Tools", "Style"};
+  static final String[] PAGES = {"Terminal", "Files", "Tools", "Style", "Contact Us"};
   int accent = 0xff9cbeed, page = 0;
   LinearLayout root, body, nav;
   SharedPreferences prefs;
@@ -60,6 +60,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
       };
 
   PanelReports reports;
+  ContactPage contact;
   FloatingTerminal floating;
   private static final int OVERLAY_ACCESS = 93;
 
@@ -208,6 +209,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   protected void onDestroy() {
     if (service != null && service.listener == this) service.listener = null;
     if (floating != null) { floating.remove(); floating = null; }
+    if (contact != null) contact.close();
     ads.destroy();
     vpn.close();
     if (bound) unbindService(connection);
@@ -278,10 +280,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
   public void frame(TerminalSession s) {
     if (floating != null && floating.session == s) floating.terminal.onScreenUpdated();
     TerminalView v = visible.get(s);
-    if (v != null) {
-      v.onScreenUpdated();
-      if (v.getTag() instanceof CommandPanel) ((CommandPanel)v.getTag()).scheduleRefresh();
-    }
+    if (v != null) v.onScreenUpdated();
   }
 
   public void clip(String text) {
@@ -495,6 +494,7 @@ public final class Workbench extends Activity implements ShellService.Listener {
     if (page == 0 && i != 0)
       getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
     if (page == 2 && i != 2) ads.pause();
+    if (page == 4 && i != 4 && contact != null) { contact.close(); contact = null; }
     page = i;
     render();
     if (i == 2) ads.resume();
@@ -571,7 +571,10 @@ public final class Workbench extends Activity implements ShellService.Listener {
     if (page == 0) terminal();
     else if (page == 1) files.show();
     else if (page == 2) tools.show();
-    else style.show();
+    else if (page == 4) {
+      if (contact == null) contact = new ContactPage(this);
+      contact.attach(body);
+    } else style.show();
     line(root);
     nav = box(false);
     nav.setBackground(shape(0xff1a1f2a,LINE,26));
@@ -693,9 +696,6 @@ public final class Workbench extends Activity implements ShellService.Listener {
     frame.setBackground(shape(android.graphics.Color.parseColor(prefs.getString("bg",style.theme()[1])), LINE, 9));
     frame.setClipToOutline(true);
     frame.addView(view, -1, -1);
-    CommandPanel panel=new CommandPanel(this,s,view);
-    frame.addView(panel,-1,-1);
-    view.setTag(panel);
     weight(panes, frame);
     view.attachSession(s);
     if (s == active) view.requestFocus();

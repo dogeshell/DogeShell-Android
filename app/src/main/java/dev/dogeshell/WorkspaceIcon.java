@@ -15,6 +15,7 @@ final class WorkspaceIcon extends Drawable {
     String key=label.toLowerCase(Locale.ROOT);
     String data;
     if(key.equals("files")||key.contains("folder")||key.contains("storage"))data="M3 7V5Q3 4 5 4H10L12 7H20Q21 7 21 9V19H3ZM3 9H21";
+    else if(key.equals("contact us"))data="M3 4H21V16H10L5 20V16H3ZM7 9H17M7 12H13";
     else if(key.contains("notification")||key.contains("notice"))data="M4 17L6 14V10Q6 4 12 4Q18 4 18 10V14L20 17ZM10 20Q12 22 14 20";
     else if(key.equals("tools")||key.contains("studio"))data="M14 5Q17 2 21 4L17 8L19 10L22 7Q23 14 16 14L7 22L3 18L12 10Q11 7 14 5Z";
     else if(key.equals("style")||key.contains("theme")||key.contains("colors"))data="M12 3Q21 3 21 11Q21 15 16 15H14Q11 15 13 18Q15 22 10 21Q2 19 3 11Q3 4 12 3ZM7 10h1M10 7h1M15 7h1M17 10h1";
