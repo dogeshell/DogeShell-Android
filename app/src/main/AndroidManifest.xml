@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="14" android:versionName="1.8.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="15" android:versionName="1.9.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:label="DogeShell" android:icon="@drawable/doge_icon" android:theme="@style/DogeTheme" android:allowBackup="false" android:extractNativeLibs="true">
+    <application android:name="dev.dogeshell.UiLanguage" android:supportsRtl="true" android:label="DogeShell" android:icon="@drawable/doge_icon" android:theme="@style/DogeTheme" android:allowBackup="false" android:extractNativeLibs="true">
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-8910711203735682~6653753150"/>
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="doge_updates"/>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
