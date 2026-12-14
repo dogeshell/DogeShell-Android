@@ -58,7 +58,7 @@ The bundled shell, file editor, static preview and Developer Lab work locally af
 ## Build, privacy and support
 
 - **Build from source.** The complete source archive includes the ARM64 runtime assets. For a Git checkout, the build guide explains how to restore and verify them, run regression tests and assemble the Android app. [Source ZIP](https://github.com/dogeshell/DogeShell-Android/releases/download/v1/DogeShell-v1-source.zip) · [Build guide](docs/BUILD.md)
-- **Ads and privacy.** The Tools screen supports a banner and an optional rewarded ad for one ad-free hour. An occasional interstitial can appear after a signed APK export. [Ad placements and privacy controls](docs/AD-PRIVACY.md)
+- **Ads and privacy.** The Tools screen supports a banner and an optional rewarded ad for three ad-free hours. An occasional interstitial can appear after a signed APK export. [Ad placements and privacy controls](docs/AD-PRIVACY.md)
 - **Report a problem.** Include your Android version, device model, the action you selected and the exact error message. Remove API keys and private project contents from logs. [GitHub issues](https://github.com/dogeshell/DogeShell-Android/issues)
 - **License and attribution.** DogeShell is independently maintained. Its original code is licensed under GPL-3.0-only. The repository includes the upstream Termux terminal engine and notices for bundled components. [License](LICENSE) · [Third-party credits](docs/CREDITS.md)
 
