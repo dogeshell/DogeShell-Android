@@ -2008,6 +2008,13 @@ public final class TerminalEmulator {
     }
 
     /** An Operating System Controls (OSC) Set Text Parameters. May come here from BEL or ST. */
+    // Local UI state for OSC 133 shell integration. No command strings are retained here.
+    private long commandStartNanos, commandEndNanos;
+    private int commandStatus;
+    public long getCommandStartNanos() { return commandStartNanos; }
+    public long getCommandEndNanos() { return commandEndNanos; }
+    public int getCommandStatus() { return commandStatus; }
+
     private void doOscSetTextParameters(String bellOrStringTerminator) {
         int value = -1;
         String textParameter = "";
@@ -2026,6 +2033,16 @@ public final class TerminalEmulator {
         }
 
         switch (value) {
+            case 133:
+                if ("C".equals(textParameter)) {
+                    commandStartNanos = System.nanoTime();
+                    commandEndNanos = 0;
+                } else if (commandStartNanos != 0 && commandEndNanos == 0 &&
+                           textParameter.matches("D;[0-9]{1,3}")) {
+                    commandStatus = Integer.parseInt(textParameter.substring(2));
+                    commandEndNanos = System.nanoTime();
+                }
+                break;
             case 0: // Change icon name and window title to T.
             case 1: // Change icon name to T.
             case 2: // Change window title to T.
