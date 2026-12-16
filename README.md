@@ -9,11 +9,11 @@ Run Bash in one tab, edit the same project in **Files**, and watch its tests in 
 
 **Compatibility** · Android 8.0 or later · ARM64 · Main personal profile
 
-**Release** · v1 · App version 1.3.0 · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
+**Downloads** · [Published v1 APK](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1) · The source branch can be ahead of the download. · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
 
-Choose English, हिन्दी, اردو, Русский or 简体中文 on first launch. Change it later in **Style → Language**. Terminal commands, file contents and program output retain their original text.
+On the development branch, choose English, हिन्दी, اردو, Русский or 简体中文 on first launch. Change it later in **Style → Language**. Terminal commands, file contents and program output retain their original text.
 
-The **Local HTTP inspector** in Tools displays the most recent 75 requests handled by your local DogeShell website. Edit a path and send GET or HEAD to test it. The history stays in memory and omits query strings, cookies and headers.
+On the development branch, the **Local HTTP inspector** in Tools displays the most recent 75 requests handled by your local DogeShell website. Edit a path and send GET or HEAD to test it. The history stays in memory and omits query strings, cookies and headers.
 
 ## Inside the workspace
 
@@ -53,7 +53,7 @@ SSH helpers support local and remote port forwarding. The OpenVPN integration us
 
 ## Install and run your first command
 
-1. Back up any existing DogeShell or Termux workspace first. This build uses the Android package ID `com.termux`. Android cannot install it alongside another app with that ID, and removing an app deletes its private files. The current v1 release uses a new signing certificate.
+1. Back up any existing DogeShell or Termux workspace first. This build uses the Android package ID `com.termux`. Android cannot install it alongside another app with that ID, and removing an app deletes its private files. An in-place update needs the same signing certificate. Do not uninstall Termux to install DogeShell.
 2. Download the signed ARM64 APK above. Open it from your browser or file manager and allow installation from that source if prompted.
 3. Launch DogeShell in the main personal profile and let it unpack the bundled Linux environment. In **Terminal**, run `pwd` to see your workspace path. Open **Files** to browse the same home directory.
 
