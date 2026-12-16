@@ -1,5 +1,7 @@
 # DogeShell
 
+![DogeShell on an illustrated phone with split Android terminal and file workspace](docs/dogeshell-hero.svg)
+
 **An Android Linux terminal with a visual file manager, an APK editor and an on-device development workspace.**
 
 Run Bash in one tab, edit the same project in **Files**, and watch its tests in a second terminal. DogeShell pairs the Termux terminal engine with touch controls for work that is awkward on a phone keyboard: navigating a project tree, comparing APK contents, replacing a resource or reviewing a proposed code change.
@@ -9,13 +11,15 @@ Run Bash in one tab, edit the same project in **Files**, and watch its tests in 
 
 **Compatibility** · Android 8.0 or later · ARM64 · Main personal profile
 
-**Downloads** · [Published v1 APK](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1) · The source branch can be ahead of the download. · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
+**Release** · Android 1.9.0 ARM64 test build · [Release notes and checksums](https://github.com/dogeshell/DogeShell-Android/releases/tag/v1)
 
-On the development branch, choose English, हिन्दी, اردو, Русский or 简体中文 on first launch. Change it later in **Style → Language**. Terminal commands, file contents and program output retain their original text.
+Choose English, हिन्दी, اردو, Русский or 简体中文 on first launch. Change it later in **Style → Language**. Terminal commands, file contents and program output retain their original text.
 
-On the development branch, the **Local HTTP inspector** in Tools displays the most recent 75 requests handled by your local DogeShell website. Edit a path and send GET or HEAD to test it. The history stays in memory and omits query strings, cookies and headers.
+The **Local HTTP inspector** in Tools displays the most recent 75 requests handled by your local DogeShell website. Edit a path and send GET or HEAD to test it. The history stays in memory and omits query strings, cookies and headers.
 
 ## Inside the workspace
+
+![Illustrated DogeShell workflow: terminal, files, APK Studio, and language settings](docs/dogeshell-workspace.svg)
 
 | Area | What you can do |
 | --- | --- |
