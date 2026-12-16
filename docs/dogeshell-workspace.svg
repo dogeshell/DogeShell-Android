@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 695" width="1200" height="695" role="img" aria-labelledby="title desc">
+<title id="title">Inside the DogeShell workspace</title>
+<desc id="desc">Illustrated feature map: Linux terminal, visual workspace, APK Studio for your own packages, and an interface language chooser offering English, Hindi, Urdu, Russian, and Simplified Chinese. Not an app screenshot.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101e29"/><stop offset="1" stop-color="#080e18"/></linearGradient>
+  <radialGradient id="spot"><stop stop-color="#215d5a" stop-opacity=".48"/><stop offset="1" stop-color="#215d5a" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" fill="none" stroke="#86ada5" stroke-opacity=".10"/></pattern>
+  <linearGradient id="tile" x2="1" y2="1"><stop stop-color="#162934"/><stop offset="1" stop-color="#101b28"/></linearGradient>
+  <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#507f7a"/><stop offset="1" stop-color="#314b60"/></linearGradient>
+  <clipPath id="outside"><rect width="1200" height="695" rx="32"/></clipPath>
+</defs>
+<g clip-path="url(#outside)">
+  <rect width="1200" height="695" fill="url(#bg)"/>
+  <circle cx="600" cy="404" r="484" fill="url(#spot)"/>
+  <rect x="37" y="157" width="1126" height="465" rx="24" fill="url(#grid)"/>
+  <path d="M47 156H1153M47 638H1153" stroke="#59758a" stroke-opacity=".50"/>
+  <path d="M47 156h72m963 0h71M47 638h72m963 0h71" stroke="#83eab7" stroke-opacity=".72" stroke-width="2"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="51" y="57" font-size="20" font-weight="700" fill="#9be6b6" letter-spacing="4">DOGESHELL  /  FEATURE MAP</text>
+    <text x="47" y="116" font-size="56" font-weight="700" fill="#f1f8fa" letter-spacing="-2">Inside the workspace</text>
+    <text x="1151" y="115" text-anchor="end" font-size="22" fill="#b2c6cf">Four tools, one Android app</text>
+  </g>
+  <g fill="none" stroke="#70cbac" stroke-opacity=".72" stroke-width="2">
+    <path d="M538 288h31l31 27 31-27h31M538 505h31l31-28 31 28h31"/>
+    <path d="M600 314v163" stroke-dasharray="5 5"/>
+  </g>
+  <g fill="#173230" stroke="#76dcad" stroke-width="1.5"><circle cx="574" cy="293" r="4"/><circle cx="626" cy="293" r="4"/><circle cx="574" cy="501" r="4"/><circle cx="626" cy="501" r="4"/></g>
+  <g fill="url(#tile)" stroke="url(#frame)" stroke-width="1.5">
+    <rect x="48" y="194" width="490" height="190" rx="22"/>
+    <rect x="662" y="194" width="490" height="190" rx="22"/>
+    <rect x="48" y="411" width="490" height="190" rx="22"/>
+    <rect x="662" y="411" width="490" height="190" rx="22"/>
+  </g>
+  <g fill="#163e39" stroke="#6cb497" stroke-opacity=".7" stroke-width="1.5">
+    <rect x="73" y="219" width="48" height="48" rx="12"/>
+    <rect x="687" y="219" width="48" height="48" rx="12"/>
+    <rect x="73" y="436" width="48" height="48" rx="12"/>
+    <rect x="687" y="436" width="48" height="48" rx="12"/>
+  </g>
+  <g fill="none" stroke="#b7fac1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m86 236 7 7-7 7m12 0h10"/>
+    <path d="M698 236h10l3 3h13v12h-26z"/>
+    <path d="m97 445 13 7v11l-13 8-13-8v-11zm-13 7 13 8 13-8m-13 8v11m-6.5-22.5 13 8"/>
+    <circle cx="711" cy="460" r="13"/><path d="M698 460h26m-13-13c7 6 7 20 0 26m0-26c-7 6-7 20 0 26"/>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <g fill="#f1f8fa" font-size="32" font-weight="700" letter-spacing="-0.7">
+      <text x="139" y="253">Linux terminal</text>
+      <text x="753" y="253">Visual workspace</text>
+      <text x="139" y="470">APK Studio</text>
+      <text x="753" y="470">Language chooser</text>
+    </g>
+    <g fill="#b9cbd6" font-size="23">
+      <text x="75" y="310">Run commands and scripts</text><text x="75" y="343">from your Android device.</text>
+      <text x="689" y="310">Browse project files and preview</text><text x="689" y="343">local web pages.</text>
+      <text x="75" y="527">Work with APKs you own or</text><text x="75" y="560">have permission to modify.</text>
+      <text x="689" y="527">English · Hindi · Urdu</text><text x="689" y="560">Russian · Simplified Chinese</text>
+    </g>
+    <g fill="#8dc6b3" font-size="18" font-weight="700">
+      <text x="510" y="232" text-anchor="end">01</text>
+      <text x="1124" y="232" text-anchor="end">02</text>
+      <text x="510" y="449" text-anchor="end">03</text>
+      <text x="1124" y="449" text-anchor="end">04</text>
+    </g>
+    <g fill="#acbfc8" font-size="18" letter-spacing="1">
+      <text x="50" y="670">ILLUSTRATED FEATURE MAP</text>
+      <text x="1150" y="670" text-anchor="end">NOT AN APP SCREENSHOT</text>
+    </g>
+  </g>
+  <g>
+    <path d="M600 319l45 26v52l-45 26-45-26v-52z" transform="translate(0 27)" fill="#0f292b" stroke="#61ac90" stroke-width="2"/>
+    <path d="M600 329l36 21v42l-36 21-36-21v-42z" transform="translate(0 27)" fill="none" stroke="#487269"/>
+    <path d="m580 387 10 10-10 10m17 0h19" fill="none" stroke="#b6f8ba" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</g>
+<rect x="1" y="1" width="1198" height="693" rx="31" fill="none" stroke="#3f5b66" stroke-width="2"/>
+</svg>
